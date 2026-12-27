@@ -37,8 +37,8 @@ contains the complete class, with the calculation of the angle and the
 sampler. The script generates the decays and weights them.
 
 - `primary` and `secondaries` are particle names, `ParticleType` values or PDG
-  codes. Both are required; a model without them raises TypeError when it is
-  first used.
+  codes. Both are required; a model without them raises `ConfigurationError`
+  before any event is generated or weighted.
 - `measure` states the variables in which `differential_width` is a density.
   [Phase-space measures](phase_space_measures.md) lists the choices.
 - `width_unit` states the unit of `partial_width()`. SIREN works in GeV and

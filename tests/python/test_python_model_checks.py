@@ -321,3 +321,17 @@ def test_an_empty_primary_or_secondaries_is_refused(attribute):
     # The other routes run the same check: the Weighter and the closure test.
     with pytest.raises(siren.errors.ConfigurationError, match="must state"):
         siren.closure.check_closure(model, siren.dataclasses.InteractionRecord())
+
+
+def test_the_injector_names_a_model_that_states_no_primary():
+    model = _Complete()
+    model.primary = None
+    vertex = siren.Vertex("N4", model, distributions=[
+        siren.distributions.PrimaryMass(1.0),
+        siren.distributions.Monoenergetic(3.0),
+        siren.distributions.FixedDirection(siren.math.Vector3D(0, 0, 1)),
+        siren.distributions.PointSource(siren.math.Vector3D(0, 0, 0), 20.0)])
+    injector = siren.Injector(
+        detector=siren.detector.DetectorModel(), primary=vertex, attempts=1)
+    with pytest.raises(siren.errors.ConfigurationError, match="_Complete must state primary"):
+        injector.engine

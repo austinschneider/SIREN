@@ -202,7 +202,13 @@ class Injector:
         vertices = [primary] + secondaries
         detector = self.__detector_model
 
-        # 1. Which daughters continue: a stopping_condition function decides
+        # 1. A Python model that leaves a required method to the abstract C++
+        # base would abort inside C++ without a message. This check is first,
+        # because the next steps call the models.
+        for vertex in vertices:
+            _validation.audit_overrides(vertex.interactions)
+
+        # 2. Which daughters continue: a stopping_condition function decides
         # alone. Without one, the expand rules of the Vertex objects do, and a
         # Vertex without `expand` continues every daughter that has a Vertex.
         secondary_types = [vertex._resolved_particle for vertex in secondaries]
@@ -221,11 +227,6 @@ class Injector:
             raise ConfigurationError(
                 "give expand rules on the Vertex objects or a stopping_condition "
                 "function, not both")
-
-        # 2. A Python model that leaves a required method to the abstract C++
-        # base would abort inside C++ without a message.
-        for vertex in vertices:
-            _validation.audit_overrides(vertex.interactions)
 
         # 3. One C++ process per Vertex, then the C++ injector.
         primary_process = primary.compile(is_primary=True, detector=detector)
