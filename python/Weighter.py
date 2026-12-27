@@ -1,6 +1,5 @@
 from . import utilities as _utilities
 from . import dataclasses as _dataclasses
-from . import detector as _detector
 from . import interactions as _interactions
 from . import injection as _injection
 from . import Injector as _Injector_module
@@ -26,10 +25,8 @@ _Weighter = _injection._Weighter
 
 _PyInjector = _Injector_module.Injector
 
-ParticleType = _dataclasses.ParticleType
 CrossSection = _interactions.CrossSection
 Decay = _interactions.Decay
-DetectorModel = _detector.DetectorModel
 InteractionTree = _dataclasses.InteractionTree
 
 
@@ -375,6 +372,31 @@ class Weighter:
         """Calculate the weight of an event; the same as ``weighter(tree)``."""
         return self(interaction_tree)
 
+    def weight_all(self, events) -> "np.ndarray":
+        """Calculate the weight of each event with ``self(event)``.
+
+        Args:
+            events: A list of InteractionTree objects.
+
+        Returns:
+            A numpy.ndarray with one weight per event.
+
+        Raises:
+            WeightCalculationError: A weight is not usable. The error holds the event
+                and its index, ``event_index``, which starts at zero.
+        """
+        weights = []
+        for index, event in enumerate(events):
+            try:
+                weights.append(_checked_weight(self(event)))
+            except _utilities.WeightCalculationError as exc:
+                error = _utilities.WeightCalculationError(
+                    "Event {}: {}".format(index, exc))
+                error.event_index = index
+                error.event = event
+                raise error from exc
+        return np.array(weights, dtype=float)
+
     def interaction_probabilities(self, interaction_tree: InteractionTree, i_inj: int = 0) -> List[float]:
         """Return the probability to interact in the injection region, for each vertex.
 
@@ -389,9 +411,7 @@ class Weighter:
         Returns:
             A list with one probability per vertex, in the order of the tree.
         """
-        if self.__weighter is None:
-            self.__initialize_weighter()
-        return list(self.__weighter.GetInteractionProbabilities(interaction_tree, i_inj))
+        return list(self.engine.GetInteractionProbabilities(interaction_tree, i_inj))
 
     def survival_probabilities(self, interaction_tree: InteractionTree, i_inj: int = 0) -> List[float]:
         """Return the probability to reach the injection region, for each vertex.
@@ -412,9 +432,7 @@ class Weighter:
             RuntimeError: The depth is negative or NaN, which comes from a negative or
                 NaN cross section or decay width.
         """
-        if self.__weighter is None:
-            self.__initialize_weighter()
-        return list(self.__weighter.GetSurvivalProbabilities(interaction_tree, i_inj))
+        return list(self.engine.GetSurvivalProbabilities(interaction_tree, i_inj))
 
     def __getstate__(self):
         # A pickle stores a function or a callable object of an importable
@@ -438,6 +456,7 @@ class Weighter:
         })
 
     def __setstate__(self, state):
+        # A pickle written by an earlier version is the attribute dictionary.
         if isinstance(state, dict):
             self.__dict__.update(state)
             return
@@ -478,49 +497,19 @@ class Weighter:
         self.__detector_model = self.__weighter.GetDetectorModel()
         primary_process = self.__weighter.GetPrimaryPhysicalProcess()
         self.__primary_type = primary_process.primary_type
-        self.__primary_interactions = list(
-            primary_process.interactions.GetCrossSections()) + list(
-            primary_process.interactions.GetDecays())
+        self.__primary_interactions = _models(primary_process)
         self.__primary_physical_distributions = list(primary_process.distributions)
         self.__secondary_interactions = {}
         self.__secondary_physical_distributions = {}
         for secondary_process in self.__weighter.GetSecondaryPhysicalProcesses():
             stype = secondary_process.primary_type
-            self.__secondary_interactions[stype] = list(
-                secondary_process.interactions.GetCrossSections()) + list(
-                secondary_process.interactions.GetDecays())
+            self.__secondary_interactions[stype] = _models(secondary_process)
             self.__secondary_physical_distributions[stype] = list(
                 secondary_process.distributions)
 
-    def weight_all(self, events) -> "np.ndarray":
-        """Calculate the weight of each event with ``self(event)``.
-
-        Args:
-            events: A list of InteractionTree objects.
-
-        Returns:
-            A numpy.ndarray with one weight per event.
-
-        Raises:
-            WeightCalculationError: A weight is not usable. The error holds the event
-                and its index, ``event_index``, which starts at zero.
-        """
-        weights = []
-        for index, event in enumerate(events):
-            try:
-                weights.append(_checked_weight(self(event)))
-            except _utilities.WeightCalculationError as exc:
-                error = _utilities.WeightCalculationError(
-                    "Event {}: {}".format(index, exc))
-                error.event_index = index
-                error.event = event
-                raise error from exc
-        return np.array(weights, dtype=float)
-
     @property
     def weight_unit(self) -> str:
-        """
-        The unit of the weights, written in m, GeV and sr, as text.
+        """The unit of the weights, written in m, GeV and sr, as text.
 
         ``"1"`` is a number of events and ``"m^2"`` an area. A unit such as
         ``"s^-1"`` from a flux per second is kept. After the unit, the text
@@ -537,7 +526,6 @@ class Weighter:
         if self.__weighter is None:
             self.__initialize_weighter()
         return self.__weighter
-
 
     def __initialize_weighter(self):
         injectors = [
@@ -556,20 +544,15 @@ class Weighter:
         primary_process.distributions = self.primary_physical_distributions
 
         for injector in injectors:
-            validate_creation_position(injector.GetPrimaryProcess(), is_primary=True)
+            generated = injector.GetPrimaryProcess()
+            validate_creation_position(generated, is_primary=True)
             for process in injector.GetSecondaryProcessMap().values():
                 validate_creation_position(process, is_primary=False)
             validate_reweighting_compatibility(
-                injector.GetPrimaryProcess().distributions,
+                generated.distributions,
                 self.primary_physical_distributions,
-                compute_interaction_probability=(
-                    injector.GetPrimaryProcess().weighting_mode
-                    .compute_interaction_probability
-                ),
                 compute_position_probability=(
-                    injector.GetPrimaryProcess().weighting_mode
-                    .compute_position_probability
-                ),
+                    generated.weighting_mode.compute_position_probability),
             )
 
         self.__weighter_primary_phys = primary_process
@@ -588,17 +571,15 @@ class Weighter:
 
         secondary_processes = []
         self.__weighter_secondary_phys = {}
-        for secondary_type, sec_ints in secondary_interactions.items():
+        for secondary_type, models in secondary_interactions.items():
             secondary_interaction_collection = _interactions.InteractionCollection(
-                secondary_type, sec_ints
+                secondary_type, models
             )
             secondary_process = _injection.PhysicalProcess(
                 secondary_type, secondary_interaction_collection
             )
-            if secondary_type in secondary_physical_distributions:
-                secondary_process.distributions = secondary_physical_distributions[secondary_type]
-            else:
-                secondary_process.distributions = []
+            secondary_process.distributions = secondary_physical_distributions.get(
+                secondary_type, [])
             secondary_processes.append(secondary_process)
             self.__weighter_secondary_phys[secondary_type] = secondary_process
 

@@ -1,8 +1,4 @@
 from . import utilities as _utilities
-from . import dataclasses as _dataclasses
-from . import detector as _detector
-from . import interactions as _interactions
-from . import distributions as _distributions
 from . import injection as _injection
 from . import _validation
 from . import errors as _errors
@@ -23,16 +19,6 @@ _Injector = _injection._Injector
 # Ordinary failures: a ray that misses the detector, or a path without a target.
 _GEOMETRY_MISSES = (_utilities.FailureReason.NoPathThroughVolume,
                     _utilities.FailureReason.NoTargetsOnPath)
-
-ParticleType = _dataclasses.ParticleType
-CrossSection = _interactions.CrossSection
-Decay = _interactions.Decay
-DetectorModel = _detector.DetectorModel
-SIREN_random = _utilities.SIREN_random
-PrimaryInjectionDistribution = _distributions.PrimaryInjectionDistribution
-SecondaryInjectionDistribution = _distributions.SecondaryInjectionDistribution
-SecondaryInjectionProcess = _injection.SecondaryInjectionProcess
-InteractionTreeDatum = _dataclasses.InteractionTreeDatum
 
 
 def _positive_integer(value, name):
@@ -141,11 +127,11 @@ class Injector:
             ("secondary_interactions", secondary_interactions),
             ("secondary_injection_distributions", secondary_injection_distributions),
         ) if value is not None]
-        if older_processes or detector_model is not None:
+        older = older_processes + (["detector_model"] if detector_model is not None else [])
+        if older:
             warnings.warn(
                 "{} of Injector are older keywords; give detector=, "
-                "primary=Vertex(...) and secondaries=[Vertex(...)]".format(
-                    ", ".join(older_processes + ["detector_model"] * (detector_model is not None))),
+                "primary=Vertex(...) and secondaries=[Vertex(...)]".format(", ".join(older)),
                 DeprecationWarning, stacklevel=2)
         if number_of_events is not None:
             if attempts is not None or events is not None:
@@ -300,8 +286,7 @@ class Injector:
         if on_shortfall not in ("warn", "raise", "ignore"):
             raise ValueError("on_shortfall must be 'warn', 'raise' or 'ignore', got {!r}"
                              .format(on_shortfall))
-        if self.__injector is None:
-            self._build()
+        self._build()
         if self.__injector.Finished():
             warnings.warn("the run of this injector is complete, so generate() gives no "
                           "events; reset(attempts=N) or reset(events=N) starts a new run",
@@ -390,8 +375,7 @@ class Injector:
 
     @property
     def plan(self):
-        """
-        The plan of the present run: what was requested.
+        """The plan of the present run: what was requested.
 
         A read-only ``siren.injection.RunPlan``. Either ``attempts`` or
         ``events`` is set and the other is None. ``max_attempts`` is the limit
@@ -401,8 +385,7 @@ class Injector:
 
     @property
     def progress(self):
-        """
-        What the present run has made so far.
+        """What the present run has made so far.
 
         A read-only ``siren.injection.RunProgress`` with ``attempts``,
         ``events`` and ``failures``. ``finished`` is true once the run has
@@ -429,8 +412,7 @@ class Injector:
     @property
     def engine(self):
         """The raw C++ injector, building it on first access."""
-        if self.__injector is None:
-            self._build()
+        self._build()
         return self.__injector
 
     def _guard_serializable(self, keeps_stopping_function=False):
@@ -480,8 +462,7 @@ class Injector:
     # ------------------------------------------------------------------ #
 
     def __getstate__(self):
-        if self.__injector is None:
-            self._build()
+        self._build()
         self._guard_serializable(keeps_stopping_function=True)
         condition = self.stopping_condition
         if condition is not None and not isinstance(condition, _injection.SecondaryExpansion):
@@ -505,8 +486,6 @@ class Injector:
             raise ValueError("Unsupported Injector pickle state")
         self.__seed, condition, injector_state = state
         self.__injector = _Injector.__new__(_Injector)
-        if self.__injector is None:
-            raise TypeError("Failed to create C++ Injector object")
         self.__injector.__setstate__(injector_state)
         # A loaded injector has the C++ injector and no Vertex objects.
         self.__plan = None

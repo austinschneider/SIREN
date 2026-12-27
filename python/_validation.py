@@ -9,6 +9,8 @@ distribution with these methods needs no change here.
 from collections import Counter
 
 from . import distributions as _d
+from . import injection as _injection
+from . import interactions as _interactions
 from .errors import ConfigurationError
 
 DV = _d.DistributionVariable
@@ -86,13 +88,8 @@ def validate_injection_distributions(distributions):
         if hasattr(distribution, "ProvidedVariables"):
             covered |= distribution.ProvidedVariables()
 
-    missing = []
-    for var in _REQUIRED_INJECTION_VARIABLES:
-        if var not in covered:
-            missing.append(var.name)
-
-    has_vertex = bool(covered & _REQUIRED_INJECTION_VERTEX)
-    if not has_vertex:
+    missing = sorted(var.name for var in _REQUIRED_INJECTION_VARIABLES - covered)
+    if not covered & _REQUIRED_INJECTION_VERTEX:
         missing.append("InitialPosition/InteractionVertex "
                        "(any VertexPositionDistribution subclass)")
 
@@ -181,7 +178,6 @@ def validate_reweighting_compatibility(
     injection_distributions,
     physical_distributions,
     *,
-    compute_interaction_probability=True,
     compute_position_probability=True,
 ):
     """Check that the physical densities are covered by the injection densities.
@@ -194,8 +190,6 @@ def validate_reweighting_compatibility(
     Args:
         injection_distributions: The injection distributions.
         physical_distributions: The physical distributions.
-        compute_interaction_probability: Whether the weight contains the
-            interaction probability. It has no unit, so it changes nothing here.
         compute_position_probability: Whether the weight contains the density of
             the position along the path, which is one longitudinal coordinate.
 
@@ -311,8 +305,6 @@ def is_python_subclass(obj):
     method of its own. A file written by the C++ library cannot hold such an
     object.
     """
-    from . import interactions as _interactions
-    from . import injection as _injection
     return not any(type(obj) is value
                    for module in (_interactions, _d, _injection)
                    for value in vars(module).values())
@@ -334,8 +326,7 @@ def audit_overrides(interactions):
         ConfigurationError: A model lacks a required method, or leaves primary,
             secondaries or target empty.
     """
-    from . import interactions as _interactions
-    from . import models as _models
+    from . import models as _models  # models imports this module
 
     if hasattr(interactions, "GetCrossSections"):
         interactions = list(interactions.GetCrossSections()) + list(interactions.GetDecays())
@@ -374,11 +365,11 @@ def audit_overrides(interactions):
         if not isinstance(model, python_base):
             continue
 
-        def supplied(name):
+        def supplied(attribute):
             # The model's own method or attribute, not the one of the base class.
-            own = getattr(model, name, None)
+            own = getattr(model, attribute, None)
             return own is not None and (
-                getattr(own, "__func__", own) is not getattr(python_base, name))
+                getattr(own, "__func__", own) is not getattr(python_base, attribute))
 
         if not (supplied("SampleFinalState") or supplied("sample")):
             raise ConfigurationError(
