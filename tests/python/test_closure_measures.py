@@ -22,7 +22,7 @@ HNL_BOOST = 3.0        # Lorentz factor of the decaying HNL
 def write_isotropic_final_state(record, total, random):
     """Draw the first daughter uniformly in the rest frame of `total`."""
     masses = list(record.record.secondary_masses)
-    momenta = closure._isotropic_two_body(total, masses, random)
+    momenta = closure._isotropic_two_body(total, masses, [random.Uniform(0, 1), random.Uniform(0, 1)])
     for secondary, momentum, mass in zip(record.get_secondary_particle_records(), momenta, masses):
         secondary.four_momentum = momentum
         secondary.mass = mass

@@ -36,7 +36,7 @@ import math
 from collections import namedtuple
 
 import numpy as np
-from scipy.special import erfc, erfcinv, gammaincc
+from scipy.special import chdtrc, ndtr, ndtri
 
 from . import dataclasses as _dataclasses
 from . import injection as _injection
@@ -50,7 +50,6 @@ _MeasureType = _dataclasses.PhaseSpaceMeasureType
 # The measure of the reference sampler: the direction of the first daughter in
 # the rest frame of the parent, or in the centre-of-mass frame for scattering.
 _REFERENCE_MEASURE = _dataclasses.PhaseSpaceMeasure.SolidAngleRest()
-_REFERENCE_DENSITY = 1.0 / (4.0 * math.pi)
 
 # One coordinate of a shape comparison. A periodic coordinate is an angle; its
 # moments are its cosine and sine.
@@ -229,57 +228,51 @@ def check_closure(model, record, *, samples=20000, seed=0, tol_sigma=4.0):
         list(record.secondary_masses)
         if len(record.secondary_masses) == len(signature.secondary_types)
         else _validation.model_secondary_masses(model, signature.secondary_types))
-    masses = list(reference_record.secondary_masses)  # GeV
+    masses = np.array(reference_record.secondary_masses)  # GeV
     # The four-momentum of the parent, or of beam plus target at rest (GeV).
-    rest_frame_momentum = list(record.primary_momentum)
+    total = np.array(record.primary_momentum)
     if scattering:
-        rest_frame_momentum[0] += record.target_mass
+        total[0] += record.target_mass
+    total_mass = math.sqrt(max(total[0]**2 - np.sum(total[1:]**2), 0.0))
     random = _utilities.SIREN_random((int(seed) & 0x7fffffff) ^ 0x5a5a5a5a)
-    reference = []
-    weights = []
+    uniform = np.array([[random.Uniform(0, 1) for _ in range(5 if three_body else 2)]
+                        for _ in range(n)])
+    reference_momenta = np.empty((n, len(masses), 4))
+    weights = np.empty(n)
     try:
+        if not total_mass > sum(masses):
+            raise ClosureError('The final state is closed: invariant mass %.6g GeV, '
+                               'daughter masses %s GeV' % (total_mass, masses))
         if three_body:
+            # P -> spectator + pair, then pair -> first + second, each isotropic
+            # in its own rest frame. s_pair, in GeV^2, is uniform in its range.
             spectator = reference_measure.spectator
             first, second = reference_measure.pair_first, reference_measure.pair_second
-            total_mass_squared = (rest_frame_momentum[0]**2
-                                  - sum(p * p for p in rest_frame_momentum[1:]))
-            total_mass = math.sqrt(max(total_mass_squared, 0.0))
-            # The range of s_pair in GeV^2, and the reference density in
-            # Recursive2Body (per GeV^2 sr^2).
             s_low = (masses[first] + masses[second])**2
             s_high = (total_mass - masses[spectator])**2
-            if not (total_mass > sum(masses) and s_high > s_low):
-                raise ClosureError('The final state is closed: invariant mass %.6g GeV, '
-                                   'daughter masses %s GeV' % (total_mass, masses))
+            pair_mass = np.sqrt(s_low + (s_high - s_low) * uniform[:, 0])
+            reference_momenta[:, spectator], pair = _isotropic_two_body(
+                total, [masses[spectator], pair_mass], uniform[:, 1:3])
+            reference_momenta[:, first], reference_momenta[:, second] = _isotropic_two_body(
+                pair, [masses[first], masses[second]], uniform[:, 3:5])
+            # In Recursive2Body, per GeV^2 sr^2.
             reference_density = 1.0 / ((s_high - s_low) * (4.0 * math.pi)**2)
         else:
-            reference_density = _REFERENCE_DENSITY
+            reference_momenta[:, 0], reference_momenta[:, 1] = _isotropic_two_body(
+                total, masses, uniform)
+            reference_density = 1.0 / (4.0 * math.pi)  # per sr
         for i in range(n):
             out = _dataclasses.InteractionRecord(reference_record)
-            if three_body:
-                # P -> spectator + pair, then pair -> first + second, each
-                # isotropic in its own rest frame.
-                s_pair = random.Uniform(s_low, s_high)
-                momenta = [None] * 3
-                momenta[spectator], pair = _isotropic_two_body(
-                    rest_frame_momentum, [masses[spectator], math.sqrt(s_pair)], random)
-                momenta[first], momenta[second] = _isotropic_two_body(
-                    pair, [masses[first], masses[second]], random)
-                out.secondary_momenta = momenta
-            else:
-                out.secondary_momenta = _isotropic_two_body(rest_frame_momentum, masses, random)
+            out.secondary_momenta = reference_momenta[i]
             density = _density(model, out, 'reference sample', i)
-            converted = _injection.ConvertPhaseSpaceDensity(
-                density, measure, reference_measure, topology, out)
-            weights.append(converted / reference_density)
-            reference.append(out)
+            weights[i] = _injection.ConvertPhaseSpaceDensity(
+                density, measure, reference_measure, topology, out) / reference_density
     except (ClosureError, MeasureCompatibilityError) as exc:
         report.checks['normalization'] = 'failed'
         report.worst_region = str(exc)
         return report
 
     # 4. Normalization: the mean weight is the integral of the density.
-    weights = np.asarray(weights)
     mean = float(weights.mean())
     stderr = float(weights.std(ddof=1) / math.sqrt(n))
     report.normalization = (mean, stderr)
@@ -306,21 +299,20 @@ def check_closure(model, record, *, samples=20000, seed=0, tol_sigma=4.0):
     # final state. Three bodies: three projections of the five coordinates of
     # the reference factorization, and mixed moments that couple them.
     frame = 'cm' if scattering else 'rest'
-    boost = _boost_to_rest(rest_frame_momentum)
-    try:
-        if three_body:
-            coordinates = [_three_body_coordinates(r, boost, reference_measure, s_low, s_high)
-                           for r in drawn + reference]
-        else:
-            coordinates = [_angles(r, boost) for r in drawn + reference]
-    except ClosureError as exc:
+    drawn_momenta = np.array([out.secondary_momenta for out in drawn])
+    if not np.isfinite(drawn_momenta).all():
         report.checks['shape'] = 'failed'
-        report.worst_region = str(exc)
+        report.worst_region = 'Sampled momentum is not finite'
         return report
-    if any(c is None for c in coordinates):
+    # A direction without a momentum is undefined and gives NaN.
+    with np.errstate(divide='ignore', invalid='ignore'):
+        actual, expected = [
+            _three_body_coordinates(momenta, total, reference_measure, s_low, s_high)
+            if three_body else _two_body_coordinates(momenta, total)
+            for momenta in (drawn_momenta, reference_momenta)]
+    if np.isnan(actual).any() or np.isnan(expected).any():
         report.notes.append('An angular coordinate is unresolved; shape was not checked.')
         return report
-    actual, expected = np.asarray(coordinates[:n]), np.asarray(coordinates[n:])
     cos_theta = Axis('costheta', 'cos(theta)', -1.0, 1.0, False)
     phi = Axis('phi', 'phi', -math.pi, math.pi, True)
     if three_body:
@@ -349,8 +341,8 @@ def check_closure(model, record, *, samples=20000, seed=0, tol_sigma=4.0):
     # 6. The result of each check. Each of the m tests uses the tail of tol_sigma over m.
     tests = (1 + sum(len(result['z']) for result in results)
              + sum(result['joint'] is not None for result in results) + len(report.moment_z))
-    tail = float(erfc(tol_sigma / math.sqrt(2))) / tests
-    threshold = math.sqrt(2) * float(erfcinv(tail))
+    tail = 2 * float(ndtr(-tol_sigma)) / tests
+    threshold = -float(ndtri(tail / 2))
     report.notes.append('%d tests, each at %.2f standard errors (tail %.2g).'
                         % (tests, threshold, tail))
     report.checks['normalization'] = (
@@ -414,114 +406,86 @@ def _reference_context_issue(model, template, drawn, densities):
     return None
 
 
-def _isotropic_two_body(total, masses, random):
+# The functions below take four-momenta (E, px, py, pz) in GeV as arrays whose
+# last axis holds the components. siren.math.FourMomentum holds one
+# four-momentum, and its boosts replace the recorded energy by the one on the
+# mass shell, which would hide a wrong energy of the model.
+
+def _boost_to_rest(p4, frame):
+    """Boost the four-momentum p4 to the rest frame of the four-momentum `frame`."""
+    energy, momentum = frame[..., :1], frame[..., 1:]
+    mass = np.sqrt(energy**2 - np.sum(momentum**2, axis=-1, keepdims=True))
+    boosted_energy = (energy * p4[..., :1]
+                      - np.sum(momentum * p4[..., 1:], axis=-1, keepdims=True)) / mass
+    boosted_momentum = p4[..., 1:] - momentum * (p4[..., :1] + boosted_energy) / (energy + mass)
+    return np.concatenate([boosted_energy, boosted_momentum], axis=-1)
+
+
+def _isotropic_two_body(total, masses, uniform):
     """Return the laboratory four-momenta of an isotropic two-body final state.
 
-    The first daughter is uniform in solid angle in the rest frame of the
-    four-momentum `total`.
+    Args:
+        total: The four-momentum of the parent.
+        masses: The masses of the two daughters [GeV]; the parent is heavier
+            than their sum.
+        uniform: Two random numbers, uniform in [0, 1), for cos(theta) and phi
+            of the first daughter in the rest frame of the parent.
     """
-    m_total_squared = total[0]**2 - sum(p * p for p in total[1:])
+    total, uniform = np.asarray(total), np.asarray(uniform)
     m1, m2 = masses
-    if not (m_total_squared > 0 and math.sqrt(m_total_squared) > m1 + m2):
-        raise ClosureError('The final state is closed: invariant mass %.6g GeV, '
-                           'daughter masses %.6g and %.6g GeV'
-                           % (math.sqrt(max(m_total_squared, 0.0)), m1, m2))
-    m_total = math.sqrt(m_total_squared)
-    p = math.sqrt((m_total_squared - (m1 + m2)**2) * (m_total_squared - (m1 - m2)**2)) / (2 * m_total)
-    cos_theta = random.Uniform(-1.0, 1.0)
-    phi = random.Uniform(-math.pi, math.pi)
-    sin_theta = math.sqrt(max(0.0, 1.0 - cos_theta * cos_theta))
-    direction = [sin_theta * math.cos(phi), sin_theta * math.sin(phi), cos_theta]
-    first = [math.hypot(p, m1)] + [p * d for d in direction]
-    second = [math.hypot(p, m2)] + [-p * d for d in direction]
-    # Boosting to the rest frame of a system that moves with -v carries a
-    # four-momentum from the rest frame of `total` to the laboratory.
-    to_lab = _boost_to_rest([total[0], -total[1], -total[2], -total[3]])
-    return [to_lab(first), to_lab(second)]
+    s = total[..., 0]**2 - np.sum(total[..., 1:]**2, axis=-1)
+    p = np.sqrt(np.maximum((s - (m1 + m2)**2) * (s - (m1 - m2)**2), 0.0) / (4 * s))
+    cos_theta = 2 * uniform[..., 0] - 1
+    phi = math.pi * (2 * uniform[..., 1] - 1)
+    sin_theta = np.sqrt(1 - cos_theta**2)
+    momentum = p[..., None] * np.stack(
+        [sin_theta * np.cos(phi), sin_theta * np.sin(phi), cos_theta], axis=-1)
+    # The laboratory moves with -v in the rest frame of `total`.
+    laboratory = total * [1, -1, -1, -1]
+    daughters = []
+    for mass, sign in ((m1, 1), (m2, -1)):
+        energy = np.sqrt(np.sum(momentum**2, axis=-1, keepdims=True) + np.square(mass)[..., None])
+        daughters.append(_boost_to_rest(
+            np.concatenate([energy, sign * momentum], axis=-1), laboratory))
+    return daughters
 
 
-def _boost_to_rest(total):
-    """Return the Lorentz boost into the rest frame of `total`.
-
-    `total` is the four-momentum (E, px, py, pz). The boost is a function of a
-    four-momentum.
-    """
-    e, px, py, pz = total
-    mass_squared = e * e - px * px - py * py - pz * pz
-    if not (mass_squared > 0 and math.isfinite(mass_squared)):
-        raise ClosureError('The parent or the collision has no timelike rest frame')
-    beta = [px / e, py / e, pz / e]
-    beta2 = sum(b * b for b in beta)
-    if beta2 <= 0.0:
-        return lambda p4: list(p4)
-    gamma = e / math.sqrt(mass_squared)
-
-    def boost(p4):
-        energy, x, y, z = p4
-        p_dot_beta = x * beta[0] + y * beta[1] + z * beta[2]
-        coeff = (gamma - 1.0) / beta2
-        return [gamma * (energy - p_dot_beta),
-                x + coeff * p_dot_beta * beta[0] - gamma * beta[0] * energy,
-                y + coeff * p_dot_beta * beta[1] - gamma * beta[1] * energy,
-                z + coeff * p_dot_beta * beta[2] - gamma * beta[2] * energy]
-
-    return boost
+def _unit(vectors):
+    """Return the vectors divided by their length."""
+    return vectors / np.linalg.norm(vectors, axis=-1, keepdims=True)
 
 
-def _angles(record, boost):
-    """Return (cos(theta), phi) of the first daughter after the boost; None at rest."""
-    momentum = list(record.secondary_momenta[0])
-    if not all(math.isfinite(x) for x in momentum):
-        raise ClosureError('Sampled momentum is not finite')
-    _, x, y, z = boost(momentum)
-    magnitude = math.hypot(x, y, z)
-    if not math.isfinite(magnitude):
-        raise ClosureError('Boosted momentum is not finite')
-    if magnitude == 0:
-        return None
-    return (z / magnitude, math.atan2(y, x))
+def _two_body_coordinates(momenta, total):
+    """Return (cos(theta), phi) of the first daughter in the rest frame of `total`."""
+    x, y, z = _unit(_boost_to_rest(momenta[:, 0], total)[:, 1:]).T
+    return np.column_stack([z, np.arctan2(y, x)])
 
 
-def _three_body_coordinates(record, boost, measure, s_low, s_high):
-    """Return the coordinates of a three-body final state.
+def _three_body_coordinates(momenta, total, measure, s_low, s_high):
+    """Return the coordinates of three-body final states, one row for each.
 
     They follow the factorization of `measure`: u = (s_pair - s_low) /
     (s_high - s_low), cos(theta_sub), cos(theta) and phi of the pair direction
-    in the rest frame, and phi_sub. phi_sub is the azimuth of pair_first about
-    the pair direction, measured from the plane of the pair direction and the z
-    axis. The result is None if a direction is undefined.
+    in the rest frame of `total`, and phi_sub. phi_sub is the azimuth of
+    pair_first about the pair direction, measured from the plane of the pair
+    direction and the z axis.
     """
-    momenta = [list(record.secondary_momenta[i])
-               for i in (measure.spectator, measure.pair_first, measure.pair_second)]
-    if not all(math.isfinite(x) for p4 in momenta for x in p4):
-        raise ClosureError('Sampled momentum is not finite')
-    spectator, first, second = [boost(p4) for p4 in momenta]
-    pair = [a + b for a, b in zip(first, second)]
-    s_pair = pair[0]**2 - sum(x * x for x in pair[1:])
-    size = math.hypot(*pair[1:])
-    if size == 0 or not s_pair > 0:
-        return None
-    axis = [x / size for x in pair[1:]]
-    _, x, y, z = _boost_to_rest(pair)(first)
-    magnitude = math.hypot(x, y, z)
-    if magnitude == 0:
-        return None
-    sub = [x / magnitude, y / magnitude, z / magnitude]
-    cos_sub = sum(a * b for a, b in zip(sub, axis))
+    first = _boost_to_rest(momenta[:, measure.pair_first], total)
+    pair = first + _boost_to_rest(momenta[:, measure.pair_second], total)
+    s_pair = pair[:, 0]**2 - np.sum(pair[:, 1:]**2, axis=1)
+    axis = _unit(pair[:, 1:])
+    sub = _unit(_boost_to_rest(first, pair)[:, 1:])
     # Transverse axes about the pair direction; x' lies in the plane of the
     # pair direction and z (or x, if the pair moves along z).
-    reference = [0.0, 0.0, 1.0] if abs(axis[2]) < 0.9 else [1.0, 0.0, 0.0]
-    along = sum(a * b for a, b in zip(reference, axis))
-    x_axis = [r - along * a for r, a in zip(reference, axis)]
-    norm = math.hypot(*x_axis)
-    x_axis = [v / norm for v in x_axis]
-    y_axis = [axis[1] * x_axis[2] - axis[2] * x_axis[1],
-              axis[2] * x_axis[0] - axis[0] * x_axis[2],
-              axis[0] * x_axis[1] - axis[1] * x_axis[0]]
-    phi_sub = math.atan2(sum(a * b for a, b in zip(sub, y_axis)),
-                         sum(a * b for a, b in zip(sub, x_axis)))
-    u = min(max((s_pair - s_low) / (s_high - s_low), 0.0), 1.0)
-    return (u, cos_sub, axis[2], math.atan2(axis[1], axis[0]), phi_sub)
+    reference = np.where(np.abs(axis[:, 2:]) < 0.9, [0.0, 0.0, 1.0], [1.0, 0.0, 0.0])
+    x_axis = _unit(reference - np.sum(reference * axis, axis=1, keepdims=True) * axis)
+    y_axis = np.cross(axis, x_axis)
+    return np.column_stack([
+        np.clip((s_pair - s_low) / (s_high - s_low), 0.0, 1.0),
+        np.sum(sub * axis, axis=1),
+        axis[:, 2],
+        np.arctan2(axis[:, 1], axis[:, 0]),
+        np.arctan2(np.sum(sub * y_axis, axis=1), np.sum(sub * x_axis, axis=1))])
 
 
 def _moment_z(observed, reference, weights):
@@ -664,4 +628,4 @@ def _joint_shape_test(observed, reference, reference_covariance, n):
     statistic = float(deviation @ np.linalg.solve(covariance[:-1, :-1], deviation))
     if not math.isfinite(statistic) or statistic < 0:
         raise np.linalg.LinAlgError('Invalid joint angular statistic')
-    return (statistic, degrees, float(gammaincc(degrees / 2, statistic / 2)))
+    return (statistic, degrees, float(chdtrc(degrees, statistic)))

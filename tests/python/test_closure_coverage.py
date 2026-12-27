@@ -275,8 +275,8 @@ def test_only_a_model_with_a_record_is_tested():
 
 def test_boost_to_the_centre_of_mass_frame():
     # A massless primary of 2 GeV on a target of 1 GeV at rest.
-    to_cm = closure._boost_to_rest([3.0, 0.0, 0.0, 2.0])
-    assert to_cm([3.0, 0.0, 0.0, 2.0]) == pytest.approx([math.sqrt(5), 0, 0, 0], abs=1e-14)
+    total = np.array([3.0, 0.0, 0.0, 2.0])
+    assert closure._boost_to_rest(total, total) == pytest.approx([math.sqrt(5), 0, 0, 0], abs=1e-14)
 
 
 def test_explicit_record_is_preserved():
