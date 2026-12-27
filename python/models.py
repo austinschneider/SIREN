@@ -34,20 +34,13 @@ PhaseSpaceMeasureType = _dataclasses.PhaseSpaceMeasureType
 Measure = PhaseSpaceMeasure
 
 
-def _resolve_type(name_or_type):
-    """Resolve a particle name or ParticleType to a ParticleType."""
-    if isinstance(name_or_type, Particle.ParticleType):
-        return name_or_type
-    return _particles.resolve(name_or_type)
-
-
 def _declared(value):
     """Return the value of a plain attribute or of a method without arguments."""
     return value() if callable(value) else value
 
 
-def _topology_from_arity(n_finals):
-    """Map a final-state count to a decay topology."""
+def _decay_topology(n_finals):
+    """Return the topology of a decay into `n_finals` particles."""
     if n_finals == 2:
         return PhaseSpaceTopology.Decay2Body
     if n_finals == 3:
@@ -55,8 +48,8 @@ def _topology_from_arity(n_finals):
     return PhaseSpaceTopology.DecayNBody
 
 
-def _scatter_topology_from_arity(n_finals):
-    """Map a final-state count of a scattering to its topology."""
+def _scattering_topology(n_finals):
+    """Return the topology of a scattering into `n_finals` particles."""
     if n_finals == 2:
         return PhaseSpaceTopology.Scatter2to2
     if n_finals == 3:
@@ -114,16 +107,16 @@ class DecayModel(_interactions.Decay):
 
     def _signature(self):
         sig = InteractionSignature()
-        sig.primary_type = _resolve_type(self.primary)
+        sig.primary_type = _particles.resolve(self.primary)
         sig.target_type = Particle.ParticleType.Decay
-        sig.secondary_types = [_resolve_type(t) for t in self.secondaries]
+        sig.secondary_types = [_particles.resolve(t) for t in self.secondaries]
         return sig
 
     def GetPossibleSignatures(self):
         return [self._signature()]
 
     def GetPossibleSignaturesFromParent(self, primary_type):
-        if _resolve_type(self.primary) == primary_type:
+        if _particles.resolve(self.primary) == primary_type:
             return [self._signature()]
         return []
 
@@ -136,7 +129,7 @@ class DecayModel(_interactions.Decay):
         # Only the channel of this model has a topology.
         if signature not in self.GetPossibleSignatures():
             return PhaseSpaceTopology.Unspecified
-        return _topology_from_arity(len(signature.secondary_types))
+        return _decay_topology(len(signature.secondary_types))
 
     def MeasureForSignature(self, signature):
         if signature not in self.GetPossibleSignatures():
@@ -153,29 +146,21 @@ class DecayModel(_interactions.Decay):
         return float(_declared(self.partial_width))
 
     def ParentDecayWidth(self, parent):
-        if _resolve_type(self.primary) != parent:
+        if _particles.resolve(self.primary) != parent:
             return 0.0
         return float(_declared(self.parent_width))
 
+    # Each takes an InteractionRecord or the ParticleType of the parent.
     def TotalDecayWidth(self, arg):
         if isinstance(arg, InteractionRecord):
-            sig = self._signature()
-            rsig = arg.signature
-            if (rsig.primary_type != sig.primary_type
-                    or rsig.target_type != sig.target_type
-                    or list(rsig.secondary_types) != list(sig.secondary_types)):
-                return 0.0
-            return self._partial_width_value()
-        if _resolve_type(self.primary) != arg:
-            return 0.0
-        return self._partial_width_value()
+            matches = arg.signature == self._signature()
+        else:
+            matches = arg == _particles.resolve(self.primary)
+        return self._partial_width_value() if matches else 0.0
 
     def TotalDecayWidthAllFinalStates(self, arg):
-        if isinstance(arg, InteractionRecord):
-            primary = arg.signature.primary_type
-        else:
-            primary = arg
-        if _resolve_type(self.primary) != primary:
+        parent = arg.signature.primary_type if isinstance(arg, InteractionRecord) else arg
+        if _particles.resolve(self.primary) != parent:
             return 0.0
         return self._partial_width_value()
 
@@ -279,28 +264,28 @@ class CrossSectionModel(_interactions.CrossSection):
 
     def _signature(self):
         sig = InteractionSignature()
-        sig.primary_type = _resolve_type(self.primary)
-        sig.target_type = _resolve_type(self.target)
-        sig.secondary_types = [_resolve_type(t) for t in self.secondaries]
+        sig.primary_type = _particles.resolve(self.primary)
+        sig.target_type = _particles.resolve(self.target)
+        sig.secondary_types = [_particles.resolve(t) for t in self.secondaries]
         return sig
 
     def GetPossiblePrimaries(self):
-        return [_resolve_type(self.primary)]
+        return [_particles.resolve(self.primary)]
 
     def GetPossibleTargets(self):
-        return [_resolve_type(self.target)]
+        return [_particles.resolve(self.target)]
 
     def GetPossibleTargetsFromPrimary(self, primary_type):
-        if _resolve_type(self.primary) == primary_type:
-            return [_resolve_type(self.target)]
+        if _particles.resolve(self.primary) == primary_type:
+            return [_particles.resolve(self.target)]
         return []
 
     def GetPossibleSignatures(self):
         return [self._signature()]
 
     def GetPossibleSignaturesFromParents(self, primary_type, target_type):
-        if (_resolve_type(self.primary) == primary_type
-                and _resolve_type(self.target) == target_type):
+        if (_particles.resolve(self.primary) == primary_type
+                and _particles.resolve(self.target) == target_type):
             return [self._signature()]
         return []
 
@@ -315,7 +300,7 @@ class CrossSectionModel(_interactions.CrossSection):
         # offer more targets, and each keeps the declared measure.
         if signature not in self.GetPossibleSignatures():
             return PhaseSpaceTopology.Unspecified
-        return _scatter_topology_from_arity(len(signature.secondary_types))
+        return _scattering_topology(len(signature.secondary_types))
 
     def MeasureForSignature(self, signature):
         if signature not in self.GetPossibleSignatures():

@@ -46,10 +46,15 @@ from . import _validation
 from .errors import ClosureError, MeasureCompatibilityError
 
 _Topology = _dataclasses.PhaseSpaceTopology
+_MeasureType = _dataclasses.PhaseSpaceMeasureType
 # The measure of the reference sampler: the direction of the first daughter in
 # the rest frame of the parent, or in the centre-of-mass frame for scattering.
 _REFERENCE_MEASURE = _dataclasses.PhaseSpaceMeasure.SolidAngleRest()
 _REFERENCE_DENSITY = 1.0 / (4.0 * math.pi)
+
+# One coordinate of a shape comparison. A periodic coordinate is an angle; its
+# moments are its cosine and sine.
+Axis = namedtuple('Axis', 'name label low high periodic')
 
 
 class ClosureReport:
@@ -161,8 +166,8 @@ def check_closure(model, record, *, samples=20000, seed=0, tol_sigma=4.0):
     measure = model.MeasureForSignature(signature)
     scattering = topology in (_Topology.Scatter2to2, _Topology.Scatter2to3)
     three_body = topology in (_Topology.Decay3Body, _Topology.Scatter2to3)
-    _Type = _dataclasses.PhaseSpaceMeasureType
-    in_three_body_family = measure.type in (_Type.Recursive2Body, _Type.DalitzPair)
+    in_three_body_family = measure.type in (_MeasureType.Recursive2Body,
+                                            _MeasureType.DalitzPair)
     if three_body and in_three_body_family:
         # The C++ Jacobian converts a DalitzPair density to this Recursive2Body measure.
         reference_measure = _dataclasses.PhaseSpaceMeasure.Recursive2Body(
@@ -201,7 +206,7 @@ def check_closure(model, record, *, samples=20000, seed=0, tol_sigma=4.0):
 
     if not has_reference:
         reason = ('the model states no measure, so its density has no known coordinates'
-                  if measure.type == _dataclasses.PhaseSpaceMeasureType.Unspecified
+                  if measure.type == _MeasureType.Unspecified
                   else 'a reference exists for two-body final states whose measure '
                        'converts to SolidAngleRest, and for three-body final states '
                        'in Recursive2Body or DalitzPair')
@@ -380,10 +385,6 @@ def _density(model, record, label, index=None):
         raise ClosureError('%s: FinalStateProbability must be finite and '
                            'nonnegative, got %r' % (where, value))
     return value
-
-
-# A periodic coordinate is an angle; its moments are its cosine and sine.
-Axis = namedtuple('Axis', 'name label low high periodic')
 
 
 def _reference_context_issue(model, template, drawn, densities):

@@ -20,6 +20,7 @@ the rules into the stopping condition of the injector, a
 from collections import namedtuple
 import operator
 
+from . import injection as _injection
 from . import particles as _particles
 from .errors import ConfigurationError
 
@@ -191,8 +192,7 @@ def compile_expansion(vertices):
     check_expansion has accepted. The result is called as (tree, parent, i)
     and returns True if daughter i of parent ends.
     """
-    from . import injection
-    Rule = injection.SecondaryExpansion.Rule
+    Rule = _injection.SecondaryExpansion.Rule
 
     def rules_of(vertex):
         rules = []
@@ -209,5 +209,5 @@ def compile_expansion(vertices):
     # A secondary Vertex of the primary's type serves that type below the
     # primary interaction. The rules of the primary then hold at depth 0 only.
     if any(vertex.particle == primary.particle for vertex in secondaries):
-        return injection.SecondaryExpansion(secondary_rules, rules_of(primary))
-    return injection.SecondaryExpansion(secondary_rules + rules_of(primary))
+        return _injection.SecondaryExpansion(secondary_rules, rules_of(primary))
+    return _injection.SecondaryExpansion(secondary_rules + rules_of(primary))

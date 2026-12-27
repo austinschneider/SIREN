@@ -191,9 +191,9 @@ class Vertex:
         """Build the C++ injection process of this Vertex.
 
         Args:
+            is_primary: Whether this is the primary Vertex.
             detector: The detector model, which is passed on to the final-state
                 proposals.
-            is_primary: Whether this is the primary Vertex.
 
         Returns:
             A siren.injection.PrimaryInjectionProcess if `is_primary`, else a
