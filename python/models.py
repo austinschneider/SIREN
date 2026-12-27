@@ -22,10 +22,9 @@ from . import particles as _particles
 from ._validation import model_secondary_masses
 from .errors import ConfigurationError
 
-Particle = _dataclasses.Particle
 InteractionSignature = _dataclasses.InteractionSignature
 InteractionRecord = _dataclasses.InteractionRecord
-
+ParticleType = _dataclasses.ParticleType
 PhaseSpaceTopology = _dataclasses.PhaseSpaceTopology
 PhaseSpaceMeasure = _dataclasses.PhaseSpaceMeasure
 PhaseSpaceMeasureType = _dataclasses.PhaseSpaceMeasureType
@@ -39,25 +38,65 @@ def _declared(value):
     return value() if callable(value) else value
 
 
-def _decay_topology(n_finals):
-    """Return the topology of a decay into `n_finals` particles."""
-    if n_finals == 2:
-        return PhaseSpaceTopology.Decay2Body
-    if n_finals == 3:
-        return PhaseSpaceTopology.Decay3Body
-    return PhaseSpaceTopology.DecayNBody
+class _PythonModel:
+    """What DecayModel and CrossSectionModel share.
+
+    It answers the questions of the C++ library about the final state from the
+    attributes primary, target, secondaries and measure.
+    """
+
+    primary = None
+    target = None
+    secondaries = ()
+    measure = None
+
+    def equal(self, other):
+        return type(self) is type(other) and vars(self) == vars(other)
+
+    def SecondaryMasses(self, secondary_types):
+        """Return the daughter masses [GeV] from siren.particles; override for model parameters."""
+        return [_particles.mass(ptype) for ptype in secondary_types]
+
+    def _signature(self):
+        signature = InteractionSignature()
+        signature.primary_type = _particles.resolve(self.primary)
+        signature.target_type = _particles.resolve(self.target)
+        signature.secondary_types = [_particles.resolve(t) for t in self.secondaries]
+        return signature
+
+    def GetPossibleSignatures(self):
+        return [self._signature()]
+
+    def Measure(self):
+        return PhaseSpaceMeasure.Unspecified() if self.measure is None else self.measure
+
+    # A subclass may override GetPossibleSignatures to offer more targets.
+    # Each of its signatures keeps the declared measure; no other has one.
+    def TopologyForSignature(self, signature):
+        if signature not in self.GetPossibleSignatures():
+            return PhaseSpaceTopology.Unspecified
+        return self._topology(len(signature.secondary_types))
+
+    def MeasureForSignature(self, signature):
+        if signature not in self.GetPossibleSignatures():
+            return PhaseSpaceMeasure.Unspecified()
+        return self.Measure()
+
+    def DensityVariables(self):
+        # The measure names the coordinates; SIREN reads no names from here.
+        return []
+
+    def SampleFinalState(self, record, random):
+        self.sample(record, random)
+
+    def sample(self, record, random):
+        """Draw final-state kinematics with this model's physical density."""
+        raise ConfigurationError(
+            "%s must implement sample(record, random); a measure does not "
+            "determine the sampling density" % type(self).__name__)
 
 
-def _scattering_topology(n_finals):
-    """Return the topology of a scattering into `n_finals` particles."""
-    if n_finals == 2:
-        return PhaseSpaceTopology.Scatter2to2
-    if n_finals == 3:
-        return PhaseSpaceTopology.Scatter2to3
-    return PhaseSpaceTopology.Unspecified
-
-
-class DecayModel(_interactions.Decay):
+class DecayModel(_PythonModel, _interactions.Decay):
     """A decay written in Python.
 
     Class attributes:
@@ -91,56 +130,16 @@ class DecayModel(_interactions.Decay):
     instance attributes. Override ``equal`` to compare otherwise.
     """
 
-    primary = None
-    secondaries = ()
-    measure = None
-    parent_width = 0.0
+    target = ParticleType.Decay  # the target type that marks a decay
+    parent_width = 0.0  # GeV
 
-    def equal(self, other):
-        return type(self) is type(other) and vars(self) == vars(other)
-
-    def SecondaryMasses(self, secondary_types):
-        """Return the daughter masses [GeV] from siren.particles; override for model parameters."""
-        return [_particles.mass(ptype) for ptype in secondary_types]
-
-    # ---- declared metadata -> signature methods ----
-
-    def _signature(self):
-        sig = InteractionSignature()
-        sig.primary_type = _particles.resolve(self.primary)
-        sig.target_type = Particle.ParticleType.Decay
-        sig.secondary_types = [_particles.resolve(t) for t in self.secondaries]
-        return sig
-
-    def GetPossibleSignatures(self):
-        return [self._signature()]
+    @staticmethod
+    def _topology(daughters):
+        return {2: PhaseSpaceTopology.Decay2Body,
+                3: PhaseSpaceTopology.Decay3Body}.get(daughters, PhaseSpaceTopology.DecayNBody)
 
     def GetPossibleSignaturesFromParent(self, primary_type):
-        if _particles.resolve(self.primary) == primary_type:
-            return [self._signature()]
-        return []
-
-    def Measure(self):
-        if self.measure is None:
-            return PhaseSpaceMeasure.Unspecified()
-        return self.measure
-
-    def TopologyForSignature(self, signature):
-        # Only the channel of this model has a topology.
-        if signature not in self.GetPossibleSignatures():
-            return PhaseSpaceTopology.Unspecified
-        return _decay_topology(len(signature.secondary_types))
-
-    def MeasureForSignature(self, signature):
-        if signature not in self.GetPossibleSignatures():
-            return PhaseSpaceMeasure.Unspecified()
-        return self.Measure()
-
-    def DensityVariables(self):
-        # The measure names the coordinates; SIREN reads no names from here.
-        return []
-
-    # ---- width overload pair from the single physics hook ----
+        return [self._signature()] if _particles.resolve(self.primary) == primary_type else []
 
     def _partial_width_value(self):
         return float(_declared(self.partial_width))
@@ -150,19 +149,18 @@ class DecayModel(_interactions.Decay):
             return 0.0
         return float(_declared(self.parent_width))
 
-    # Each takes an InteractionRecord or the ParticleType of the parent.
-    def TotalDecayWidth(self, arg):
-        if isinstance(arg, InteractionRecord):
-            matches = arg.signature == self._signature()
+    # SIREN asks for the widths with a record or with a particle type.
+    def TotalDecayWidth(self, record_or_type):
+        if isinstance(record_or_type, InteractionRecord):
+            matches = record_or_type.signature == self._signature()
         else:
-            matches = arg == _particles.resolve(self.primary)
+            matches = record_or_type == _particles.resolve(self.primary)
         return self._partial_width_value() if matches else 0.0
 
-    def TotalDecayWidthAllFinalStates(self, arg):
-        parent = arg.signature.primary_type if isinstance(arg, InteractionRecord) else arg
-        if _particles.resolve(self.primary) != parent:
-            return 0.0
-        return self._partial_width_value()
+    def TotalDecayWidthAllFinalStates(self, record_or_type):
+        if isinstance(record_or_type, InteractionRecord):
+            record_or_type = record_or_type.signature.primary_type
+        return self.TotalDecayWidth(record_or_type)
 
     def DifferentialDecayWidth(self, record):
         return float(self.differential_width(record))
@@ -172,9 +170,6 @@ class DecayModel(_interactions.Decay):
         if total <= 0.0:
             return 0.0
         return float(self.differential_width(record)) / total
-
-    def SampleFinalState(self, record, random):
-        self.sample(record, random)
 
     def sample_isotropic(self, record, random):
         """Sample a two-body decay uniformly in rest-frame solid angle."""
@@ -197,8 +192,7 @@ class DecayModel(_interactions.Decay):
             secondary.four_momentum = momentum
             secondary.mass = mass
 
-    # ---- physics hooks (subclass supplies these) ----
-
+    # A subclass supplies these, and sample().
     def partial_width(self):
         """Return the width of this final state [GeV]; an attribute or a method."""
         raise NotImplementedError(
@@ -211,14 +205,8 @@ class DecayModel(_interactions.Decay):
             "%s must implement differential_width(record)"
             % type(self).__name__)
 
-    def sample(self, record, random):
-        """Draw final-state kinematics with this model's physical density."""
-        raise ConfigurationError(
-            "%s must implement sample(record, random); a measure does not "
-            "determine the sampling density" % type(self).__name__)
 
-
-class CrossSectionModel(_interactions.CrossSection):
+class CrossSectionModel(_PythonModel, _interactions.CrossSection):
     """A scattering process written in Python.
 
     Class attributes:
@@ -247,27 +235,12 @@ class CrossSectionModel(_interactions.CrossSection):
     instance attributes. Override ``equal`` to compare otherwise.
     """
 
-    primary = None
-    target = None
-    secondaries = ()
-    measure = None
-    threshold = 0.0
+    threshold = 0.0  # GeV
 
-    def equal(self, other):
-        return type(self) is type(other) and vars(self) == vars(other)
-
-    def SecondaryMasses(self, secondary_types):
-        """Return the daughter masses [GeV] from siren.particles; override for model parameters."""
-        return [_particles.mass(ptype) for ptype in secondary_types]
-
-    # ---- declared metadata -> target/signature methods ----
-
-    def _signature(self):
-        sig = InteractionSignature()
-        sig.primary_type = _particles.resolve(self.primary)
-        sig.target_type = _particles.resolve(self.target)
-        sig.secondary_types = [_particles.resolve(t) for t in self.secondaries]
-        return sig
+    @staticmethod
+    def _topology(daughters):
+        return {2: PhaseSpaceTopology.Scatter2to2,
+                3: PhaseSpaceTopology.Scatter2to3}.get(daughters, PhaseSpaceTopology.Unspecified)
 
     def GetPossiblePrimaries(self):
         return [_particles.resolve(self.primary)]
@@ -276,45 +249,15 @@ class CrossSectionModel(_interactions.CrossSection):
         return [_particles.resolve(self.target)]
 
     def GetPossibleTargetsFromPrimary(self, primary_type):
-        if _particles.resolve(self.primary) == primary_type:
-            return [_particles.resolve(self.target)]
-        return []
-
-    def GetPossibleSignatures(self):
-        return [self._signature()]
+        return self.GetPossibleTargets() if primary_type in self.GetPossiblePrimaries() else []
 
     def GetPossibleSignaturesFromParents(self, primary_type, target_type):
-        if (_particles.resolve(self.primary) == primary_type
-                and _particles.resolve(self.target) == target_type):
-            return [self._signature()]
-        return []
-
-    def Measure(self):
-        if self.measure is None:
-            return PhaseSpaceMeasure.Unspecified()
-        return self.measure
-
-    def TopologyForSignature(self, signature):
-        # Membership in the advertised set, not equality with the default
-        # signature: a subclass may override GetPossibleSignatures to
-        # offer more targets, and each keeps the declared measure.
-        if signature not in self.GetPossibleSignatures():
-            return PhaseSpaceTopology.Unspecified
-        return _scattering_topology(len(signature.secondary_types))
-
-    def MeasureForSignature(self, signature):
-        if signature not in self.GetPossibleSignatures():
-            return PhaseSpaceMeasure.Unspecified()
-        return self.Measure()
-
-    def DensityVariables(self):
-        # The measure names the coordinates; SIREN reads no names from here.
-        return []
+        signature = self._signature()
+        matches = (signature.primary_type, signature.target_type) == (primary_type, target_type)
+        return [signature] if matches else []
 
     def InteractionThreshold(self, record):
         return float(_declared(self.threshold))
-
-    # ---- cross-section hooks ----
 
     def TotalCrossSection(self, record):
         return float(self.total_cross_section(record))
@@ -328,13 +271,7 @@ class CrossSectionModel(_interactions.CrossSection):
             return 0.0
         return float(self.differential_cross_section(record)) / total
 
-    # ---- sampler supplied by the model ----
-
-    def SampleFinalState(self, record, random):
-        self.sample(record, random)
-
-    # ---- physics hooks ----
-
+    # A subclass supplies these, and sample().
     def total_cross_section(self, record):
         """Return the cross section [cm^2] for the initial state of the record."""
         raise NotImplementedError(
@@ -344,9 +281,3 @@ class CrossSectionModel(_interactions.CrossSection):
         """Return the cross section per unit of the measure at the kinematics of the record."""
         raise NotImplementedError(
             "%s must implement differential_cross_section(record)" % type(self).__name__)
-
-    def sample(self, record, random):
-        """Draw final-state kinematics with this model's physical density."""
-        raise ConfigurationError(
-            "%s must implement sample(record, random); a measure does not "
-            "determine the sampling density" % type(self).__name__)
