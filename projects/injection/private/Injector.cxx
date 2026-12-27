@@ -275,6 +275,7 @@ void Injector::AddSecondaryProcess(std::shared_ptr<siren::injection::SecondaryIn
 }
 
 void Injector::SetSecondaryProcesses(std::vector<std::shared_ptr<siren::injection::SecondaryInjectionProcess>> secondaries) {
+    // The processes are added to a copy, so that a refused process leaves this injector as it was.
     Injector candidate(*this);
     candidate.secondary_processes.clear();
     candidate.secondary_position_distributions.clear();

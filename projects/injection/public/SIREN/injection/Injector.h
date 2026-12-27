@@ -148,6 +148,11 @@ struct RunProgress {
 class Injector {
 friend cereal::access;
 public:
+    // Returns true if daughter `index` of `parent` ends, false if it continues.
+    using StoppingCondition = std::function<bool(
+        siren::dataclasses::InteractionTree const & tree,
+        std::shared_ptr<siren::dataclasses::InteractionTreeDatum> parent, size_t index)>;
+
     virtual ~Injector() {};
     Injector(Injector const &) = default;
     Injector & operator=(Injector const &) = default;
@@ -168,10 +173,8 @@ protected:
     siren::dataclasses::InteractionTree last_failed_tree_;
     std::shared_ptr<siren::utilities::SIREN_random> random;
     std::shared_ptr<siren::detector::DetectorModel> detector_model;
-    // Returns true when secondary i of datum should not be simulated. When
-    // unset, no secondaries are simulated.
-    std::function<bool(siren::dataclasses::InteractionTree const &,
-        std::shared_ptr<siren::dataclasses::InteractionTreeDatum>, size_t)> stopping_condition;
+    // When unset, no secondaries are simulated.
+    StoppingCondition stopping_condition;
     Injector();
 private:
     std::shared_ptr<injection::PrimaryInjectionProcess> primary_process;
@@ -190,7 +193,7 @@ public:
     Injector(RunPlan plan, std::shared_ptr<siren::detector::DetectorModel> detector_model, std::shared_ptr<injection::PrimaryInjectionProcess> primary_process, std::shared_ptr<siren::utilities::SIREN_random> random);
     Injector(RunPlan plan, std::shared_ptr<siren::detector::DetectorModel> detector_model, std::shared_ptr<injection::PrimaryInjectionProcess> primary_process, std::vector<std::shared_ptr<injection::SecondaryInjectionProcess>> secondary_processes, std::shared_ptr<siren::utilities::SIREN_random> random);
 
-    void SetStoppingCondition(std::function<bool(siren::dataclasses::InteractionTree const &, std::shared_ptr<siren::dataclasses::InteractionTreeDatum>, size_t)> f_in) {
+    void SetStoppingCondition(StoppingCondition f_in) {
         secondary_expansion_.reset();
         stopping_condition = std::move(f_in);
         ++stopping_condition_revision_;
@@ -204,17 +207,17 @@ public:
     // Removes and returns the stopping callback, which an archive cannot
     // hold. PutStoppingCallback restores it after the archive is written.
     // SecondaryExpansion rules are archived and stay in place.
-    std::function<bool(siren::dataclasses::InteractionTree const &, std::shared_ptr<siren::dataclasses::InteractionTreeDatum>, size_t)> TakeStoppingCallback() {
+    StoppingCondition TakeStoppingCallback() {
         auto callback = std::move(stopping_condition);
         stopping_condition = {};
         return callback;
     }
-    void PutStoppingCallback(std::function<bool(siren::dataclasses::InteractionTree const &, std::shared_ptr<siren::dataclasses::InteractionTreeDatum>, size_t)> callback) {
+    void PutStoppingCallback(StoppingCondition callback) {
         stopping_condition = std::move(callback);
     }
     std::size_t GetStoppingConditionRevision() const { return stopping_condition_revision_; }
     std::shared_ptr<SecondaryExpansion> GetSecondaryExpansion() const { return secondary_expansion_; }
-    std::function<bool(siren::dataclasses::InteractionTree const &, std::shared_ptr<siren::dataclasses::InteractionTreeDatum>, size_t)> GetStoppingCondition() {
+    StoppingCondition GetStoppingCondition() {
         if (secondary_expansion_) {
             auto rules = secondary_expansion_;
             return [rules](siren::dataclasses::InteractionTree const & tree,
