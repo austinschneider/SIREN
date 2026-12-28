@@ -82,34 +82,22 @@ bool Injector::Finished() const {
 
 std::vector<std::string> Injector::UnstatedUnits() const {
     std::vector<std::string> unstated;
-    auto add = [&unstated](std::string const & name) {
-        if(std::find(unstated.begin(), unstated.end(), name) == unstated.end())
-            unstated.push_back(name);
+    auto add_process = [&unstated](InjectionProcess const & process, auto const & distributions) {
+        for(auto const & distribution : distributions) {
+            std::string const unit = distribution->DensityUnit();
+            if(unit.empty())
+                siren::utilities::AppendUnique(unstated, distribution->Name());
+            else
+                siren::utilities::RequireStandardUnit(unit, "The density of " + distribution->Name());
+        }
+        if(process.GetInteractions())
+            for(std::string const & name : process.GetInteractions()->UnstatedUnits())
+                siren::utilities::AppendUnique(unstated, name);
     };
-    auto add_density = [&add](siren::distributions::WeightableDistribution const & distribution) {
-        std::string const unit = distribution.DensityUnit();
-        if(unit.empty())
-            add(distribution.Name());
-        else
-            siren::utilities::RequireStandardUnit(unit, "The density of " + distribution.Name());
-    };
-    auto add_interactions = [&add](std::shared_ptr<siren::interactions::InteractionCollection> const & interactions) {
-        if(!interactions)
-            return;
-        for(std::string const & name : interactions->UnstatedUnits())
-            add(name);
-    };
-
-    if(primary_process) {
-        for(auto const & distribution : primary_process->GetPrimaryInjectionDistributions())
-            add_density(*distribution);
-        add_interactions(primary_process->GetInteractions());
-    }
-    for(auto const & process : secondary_processes) {
-        for(auto const & distribution : process->GetSecondaryInjectionDistributions())
-            add_density(*distribution);
-        add_interactions(process->GetInteractions());
-    }
+    if(primary_process)
+        add_process(*primary_process, primary_process->GetPrimaryInjectionDistributions());
+    for(auto const & process : secondary_processes)
+        add_process(*process, process->GetSecondaryInjectionDistributions());
     return unstated;
 }
 

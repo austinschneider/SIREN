@@ -204,16 +204,20 @@ public:
         ++stopping_condition_revision_;
     }
     bool HasStoppingCondition() const { return bool(stopping_condition); }
-    // Removes and returns the stopping callback, which an archive cannot
-    // hold. PutStoppingCallback restores it after the archive is written.
-    // SecondaryExpansion rules are archived and stay in place.
-    StoppingCondition TakeStoppingCallback() {
-        auto callback = std::move(stopping_condition);
+    // Returns save(), run without the stopping function, which an archive
+    // cannot hold. SecondaryExpansion rules are archived and stay in place.
+    template<typename Save>
+    auto WithoutStoppingCondition(Save save) {
+        StoppingCondition const kept = stopping_condition;
         stopping_condition = {};
-        return callback;
-    }
-    void PutStoppingCallback(StoppingCondition callback) {
-        stopping_condition = std::move(callback);
+        try {
+            auto result = save();
+            stopping_condition = kept;
+            return result;
+        } catch(...) {
+            stopping_condition = kept;
+            throw;
+        }
     }
     std::size_t GetStoppingConditionRevision() const { return stopping_condition_revision_; }
     std::shared_ptr<SecondaryExpansion> GetSecondaryExpansion() const { return secondary_expansion_; }

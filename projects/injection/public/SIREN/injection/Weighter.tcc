@@ -165,20 +165,18 @@ void ProcessWeighter<ProcessType>::FindUnits() {
     if(inj_process->GetWeightingMode().compute_position_probability)
         vertex_unit = vertex_unit * Unit::Parse("m^-1");
 
-    for(auto const & distribution : unique_phys_distributions) {
-        std::string const text = distribution->DensityUnit();
-        if(text.empty())
-            unstated_units.push_back(distribution->Name());
-        else
-            vertex_unit = vertex_unit * RequireStandardUnit(text, "The density of " + distribution->Name());
-    }
-    for(auto const & distribution : unique_gen_distributions) {
-        std::string const text = distribution->DensityUnit();
-        if(text.empty())
-            unstated_units.push_back(distribution->Name());
-        else
-            vertex_unit = vertex_unit / RequireStandardUnit(text, "The density of " + distribution->Name());
-    }
+    // Returns the stated unit of a density, or no unit if it states none.
+    auto density_unit = [this](siren::distributions::WeightableDistribution const & distribution) {
+        std::string const text = distribution.DensityUnit();
+        if(!text.empty())
+            return RequireStandardUnit(text, "The density of " + distribution.Name());
+        siren::utilities::AppendUnique(unstated_units, distribution.Name());
+        return Unit();
+    };
+    for(auto const & distribution : unique_phys_distributions)
+        vertex_unit = vertex_unit * density_unit(*distribution);
+    for(auto const & distribution : unique_gen_distributions)
+        vertex_unit = vertex_unit / density_unit(*distribution);
 
     Unit normalization_unit;
     bool normalization_stated = true;
@@ -188,7 +186,7 @@ void ProcessWeighter<ProcessType>::FindUnits() {
             continue;
         std::string const & text = normalized->GetNormalizationUnit();
         if(text.empty()) {
-            unstated_units.push_back("the normalization of " + distribution->Name());
+            siren::utilities::AppendUnique(unstated_units, "the normalization of " + distribution->Name());
             normalization_stated = false;
         } else {
             normalization_unit = normalization_unit * Unit::Parse(text);
@@ -202,8 +200,7 @@ void ProcessWeighter<ProcessType>::FindUnits() {
         if(!interactions)
             continue;
         for(std::string const & name : interactions->UnstatedUnits())
-            if(std::find(unstated_units.begin(), unstated_units.end(), name) == unstated_units.end())
-                unstated_units.push_back(name);
+            siren::utilities::AppendUnique(unstated_units, name);
     }
 }
 
@@ -409,7 +406,6 @@ double ProcessWeighter<ProcessType>::PhysicalProbability(
                 // Creation point hundreds of decay lengths before the bounds: survival 0 as a double.
                 survival = 0.0;
                 if (survival_underflow) *survival_underflow = true;
-                if (factors) factors->survival_underflow = true;
             }
         }
         if (factors) factors->survival_from_creation = survival;

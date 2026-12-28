@@ -548,12 +548,7 @@ WeightUnit Weighter::GetWeightUnit() const {
         return result;
     auto add_unstated = [&result](std::vector<std::string> const & names) {
         for(std::string const & name : names)
-            if(std::find(result.unstated.begin(), result.unstated.end(), name) == result.unstated.end())
-                result.unstated.push_back(name);
-    };
-    auto add_note = [&result](std::string const & note) {
-        if(std::find(result.notes.begin(), result.notes.end(), note) == result.notes.end())
-            result.notes.push_back(note);
+            siren::utilities::AppendUnique(result.unstated, name);
     };
 
     // The primary vertex is in every event, so its unit is the unit of the
@@ -564,14 +559,14 @@ WeightUnit Weighter::GetWeightUnit() const {
         auto const & primary = *primary_process_weighters[idx];
         add_unstated(primary.UnstatedUnits());
         if(primary.VertexUnit() != first)
-            add_note("injector " + std::to_string(idx) + " gives the weight the unit "
+            siren::utilities::AppendUnique(result.notes, "injector " + std::to_string(idx) + " gives the weight the unit "
                      + primary.VertexUnit().Text() + ", injector 0 the unit " + first.Text());
         for(auto const & [type, secondary] : secondary_process_weighter_maps[idx]) {
             std::ostringstream particle;
             particle << type;
             add_unstated(secondary->UnstatedUnits());
             if(secondary->VertexUnit() != Unit())
-                add_note("each vertex of " + particle.str() + " multiplies the weight by a factor"
+                siren::utilities::AppendUnique(result.notes, "each vertex of " + particle.str() + " multiplies the weight by a factor"
                          " with the unit " + secondary->VertexUnit().Text());
         }
     }

@@ -1,6 +1,6 @@
 #include "SIREN/utilities/Unit.h"
 
-#include <algorithm>  // for transform
+#include <algorithm>  // for all_of, find, transform
 #include <cctype>     // for isalpha, tolower
 #include <cmath>      // for pow, abs
 #include <cstdlib>    // for strtol
@@ -166,6 +166,11 @@ Unit RequireUnit(std::string const & text, std::string const & required, std::st
         message << " 1 " << text << " = " << unit.size / wanted.size << " " << required << ".";
     message << " [siren-docs: errors#configuration]";
     throw ConfigurationError(message.str());
+}
+
+void AppendUnique(std::vector<std::string> & list, std::string const & text) {
+    if(std::find(list.begin(), list.end(), text) == list.end())
+        list.push_back(text);
 }
 
 } // namespace utilities

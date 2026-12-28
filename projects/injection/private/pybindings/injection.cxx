@@ -392,15 +392,9 @@ PYBIND11_MODULE(injection,m) {
     // For the Python Injector pickle, which keeps the callback itself. Counts as a save.
     .def("_getstate_without_callback", [warn_if_unfinished](std::shared_ptr<Injector> injector) {
         warn_if_unfinished(*injector, true);
-        auto callback = injector->TakeStoppingCallback();
-        pybind11::tuple state;
-        try {
-            state = siren::serialization::pickle_save<Injector>(injector);
-        } catch(...) {
-            injector->PutStoppingCallback(callback);
-            throw;
-        }
-        injector->PutStoppingCallback(callback);
+        pybind11::tuple state = injector->WithoutStoppingCondition([&]() {
+            return siren::serialization::pickle_save<Injector>(injector);
+        });
         injector->MarkSaved();
         return state;
     })
@@ -475,17 +469,12 @@ PYBIND11_MODULE(injection,m) {
         return std::make_shared<Injector>(injector);
     })
     .def("__deepcopy__", [](std::shared_ptr<Injector> injector, pybind11::dict) {
-        auto callback = injector->TakeStoppingCallback();
-        std::vector<char> bytes;
-        try {
-            bytes = siren::serialization::to_byte_string<Injector>(injector);
-        } catch(...) {
-            injector->PutStoppingCallback(callback);
-            throw;
-        }
-        injector->PutStoppingCallback(callback);
+        std::vector<char> const bytes = injector->WithoutStoppingCondition([&]() {
+            return siren::serialization::to_byte_string<Injector>(injector);
+        });
         auto copy = std::make_shared<Injector>(*siren::serialization::from_byte_string<Injector>(bytes));
-        copy->PutStoppingCallback(callback);
+        if(injector->HasStoppingCondition())
+            copy->SetStoppingCondition(injector->GetStoppingCondition());
         return copy;
     }, arg("memo"))
     ;

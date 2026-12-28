@@ -4,6 +4,7 @@
 
 #include <map>
 #include <string>
+#include <vector>
 
 namespace siren {
 namespace utilities {
@@ -46,6 +47,9 @@ Unit RequireStandardUnit(std::string const & text, std::string const & what);
 
 // Does the same for a value taken in one fixed unit, e.g. "cm^2" or "GeV".
 Unit RequireUnit(std::string const & text, std::string const & required, std::string const & what);
+
+// Appends `text` to a list, such as the names that state no unit, once.
+void AppendUnique(std::vector<std::string> & list, std::string const & text);
 
 } // namespace utilities
 } // namespace siren
