@@ -162,4 +162,4 @@ def test_weighter_pickle_written_by_main_loads_with_its_user_attribute():
                "weighter-pickle-from-main.b64").read_text()
     restored = pickle.loads(base64.b64decode(encoded))
     assert restored.native == "user metadata"
-    assert restored.injectors is None
+    assert restored.injectors == []

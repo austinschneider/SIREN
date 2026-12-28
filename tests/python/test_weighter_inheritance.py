@@ -196,6 +196,23 @@ def test_a_particle_is_named_once_in_a_dictionary_of_the_physical_side():
                            secondary_interactions={"NuMu": [_OtherCrossSection()]})
 
 
+def test_the_configuration_that_a_weighter_shows_is_a_copy():
+    inj = _injector()
+    w = injection.Weighter(inj, physical_distributions=[d.NormalizationConstant(0.2)])
+    w.injectors.clear()
+    w.primary_interactions.clear()
+    w.primary_physical_distributions.clear()
+    w.secondary_interactions.clear()
+    w.secondary_physical_distributions[PT.NuMu] = [d.NormalizationConstant(2.0)]
+    assert w.injectors == [inj]
+    assert len(w.primary_interactions) == 1
+    assert len(w.primary_physical_distributions) == 1
+    assert list(w.secondary_interactions) == [PT.NuMu]
+    assert w.secondary_physical_distributions == {}
+    with pytest.raises(AttributeError):
+        w.injectors = []
+
+
 def test_injectors_with_different_primary_types_are_refused():
     first = _injector(chain=False)
     other = injection.Injector(

@@ -297,8 +297,8 @@ class Weighter:
     # The configuration, as given or as read from the injectors. Read only.
     @property
     def injectors(self):
-        """The injectors, as a list."""
-        return self.__injectors
+        """The injectors, as a new list. A pickle of an earlier version has none."""
+        return list(self.__injectors or ())
 
     @property
     def detector(self):
@@ -338,23 +338,24 @@ class Weighter:
 
     @property
     def primary_interactions(self):
-        """The physical interaction models of the primary."""
-        return self.__primary_interactions
+        """The physical interaction models of the primary, as a new list."""
+        return list(self.__primary_interactions)
 
     @property
     def primary_physical_distributions(self):
-        """The older name of physical_distributions, as a list."""
-        return self.__primary_physical_distributions
+        """The older name of physical_distributions, as a new list."""
+        return list(self.__primary_physical_distributions)
 
     @property
     def secondary_interactions(self):
-        """The physical interaction models of each secondary type, as a dictionary."""
-        return self.__secondary_interactions
+        """The physical interaction models of each secondary type, as a new dictionary."""
+        return {ptype: list(models) for ptype, models in self.__secondary_interactions.items()}
 
     @property
     def secondary_physical_distributions(self):
-        """Physical distributions of each secondary type, as a dictionary; normally empty."""
-        return self.__secondary_physical_distributions
+        """Physical distributions of each secondary type, as a new dictionary; normally empty."""
+        return {ptype: list(distributions) for ptype, distributions
+                in self.__secondary_physical_distributions.items()}
 
     def __call__(self, interaction_tree: InteractionTree) -> float:
         """Calculate the weight of an event, including ``event_factor`` if there is one.
