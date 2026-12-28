@@ -15,6 +15,8 @@ parameters of a model: threshold, partial_width and parent_width. Each of
 these is a plain attribute or a method without arguments.
 """
 
+import numpy as np
+
 from . import interactions as _interactions
 from . import dataclasses as _dataclasses
 from . import injection as _injection
@@ -31,6 +33,17 @@ PhaseSpaceMeasureType = _dataclasses.PhaseSpaceMeasureType
 
 # Re-exported so that authors write measures as siren.Measure.SolidAngleRest().
 Measure = PhaseSpaceMeasure
+
+
+def _same_value(first, second):
+    """Return True if two attribute values are equal; arrays are compared by element."""
+    if isinstance(first, np.ndarray) or isinstance(second, np.ndarray):
+        return np.array_equal(first, second)
+    try:
+        return bool(first == second)
+    except ValueError:
+        # A list of arrays, for example, has no single truth value.
+        return False
 
 
 def _declared(value):
@@ -51,7 +64,10 @@ class _PythonModel:
     measure = None
 
     def equal(self, other):
-        return type(self) is type(other) and vars(self) == vars(other)
+        """Return True if `other` has the same class and equal instance attributes."""
+        mine, theirs = vars(self), vars(other)
+        return (type(self) is type(other) and mine.keys() == theirs.keys()
+                and all(_same_value(mine[name], theirs[name]) for name in mine))
 
     def SecondaryMasses(self, secondary_types):
         """Return the daughter masses [GeV] from siren.particles; override for model parameters."""

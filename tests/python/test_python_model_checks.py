@@ -3,6 +3,8 @@
 import math
 import types
 
+import numpy as np
+
 import pytest
 import siren
 from siren import _validation
@@ -93,6 +95,17 @@ def test_equality_by_value_and_explicit_overrides_through_cpp(base, root):
     class Other(base):
         pass
     assert not base().equal(Other())
+
+    # NumPy arrays are compared element by element.
+    a, b = base(), base()
+    a.table, b.table = np.arange(3.0), np.arange(3.0)
+    assert a.equal(b) and root.__eq__(a, b)
+    b.table = np.arange(4.0)
+    assert not a.equal(b) and not root.__eq__(a, b)
+    # Values without one truth value, such as lists of arrays, are not equal.
+    a.table = b.table = None
+    a.tables, b.tables = [np.arange(3.0)], [np.arange(3.0)]
+    assert not a.equal(b)
 
     class ByValue(base):
         def equal(self, other):

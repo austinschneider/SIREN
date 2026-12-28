@@ -168,9 +168,11 @@ parameters overrides `SecondaryMasses(types)`.
 ## Comparing two models
 
 Two model objects are equal if they have the same class and the same instance
-attributes, compared with `==`. Equal models count as one model, for example
-when events from two injectors are weighted together. Override `equal(other)`
-if the parameters of a model are not its instance attributes.
+attributes, compared with `==`; NumPy arrays are compared element by element.
+Equal models count as one model, for example when events from two injectors
+are weighted together. Override `equal(other)` if the parameters of a model
+are not its instance attributes, for example if the model keeps a cache or a
+counter.
 
 ## Checking a model
 
