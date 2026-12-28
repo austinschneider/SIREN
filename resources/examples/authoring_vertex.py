@@ -52,9 +52,10 @@ class AsymmetricDecay(siren.DecayModel):
 
     def sample(self, record, random):
         # 1. Draw cos(theta) from (1 + a cos(theta)) / 2 by inverting its integral.
+        #    This form of the root also holds for a = 0.
         u = random.Uniform(0, 1)
         a = ASYMMETRY
-        cos_theta = (math.sqrt((1 - a) ** 2 + 4 * a * u) - 1) / a
+        cos_theta = (4 * u - 2 + a) / (1 + math.sqrt((1 - a) ** 2 + 4 * a * u))
         phi = random.Uniform(0, 2 * math.pi)
 
         # 2. The photon direction in the rest frame, measured from the flight axis.
