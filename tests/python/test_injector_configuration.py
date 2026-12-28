@@ -126,7 +126,7 @@ def test_sum_of_three_proposals_keeps_the_written_coefficients():
     signature.target_type = siren.dataclasses.ParticleType.Decay
     signature.secondary_types = [siren.dataclasses.ParticleType.NuLight,
                                  siren.dataclasses.ParticleType.Gamma]
-    mixture = (0.2 * a + 0.3 * b + 0.5 * c)._compile(signature)
+    mixture = (0.2 * a + 0.3 * b + 0.5 * c)._compile(signature, model=None)
     assert list(mixture.weights) == pytest.approx([0.2, 0.3, 0.5])
 
 

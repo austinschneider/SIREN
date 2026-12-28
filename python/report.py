@@ -13,10 +13,6 @@ from typing import Dict, List, Optional
 from . import dataclasses as _dataclasses
 
 
-def _reason_name(reason) -> str:
-    return getattr(reason, "name", str(reason))
-
-
 def _pdg_name(pdg: int) -> str:
     """Return the name of a PDG code, or the number if it has no name."""
     try:
@@ -63,7 +59,7 @@ class FailureCount:
     @property
     def reason_name(self) -> str:
         """The name of the FailureReason."""
-        return _reason_name(self.reason)
+        return self.reason.name
 
     @property
     def particle(self) -> str:

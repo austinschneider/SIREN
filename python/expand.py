@@ -107,15 +107,13 @@ def depth_below(n):
 def check_expansion(vertices):
     """Raise ConfigurationError for expand rules that cannot work.
 
-    `vertices` are VertexSpec records, the primary first. A Vertex without
+    `vertices` are VertexSpec records, the primary first, with at most one
+    secondary Vertex per particle type. A Vertex without
     `expand` arrives here with one child() rule per daughter that has a Vertex.
     """
     # The position in `vertices` of the secondary Vertex of each particle type.
-    secondary = {}
-    for position, vertex in enumerate(vertices[1:], 1):
-        if vertex.particle in secondary:
-            raise ConfigurationError("Duplicate secondary vertex for {!r}".format(vertex.particle))
-        secondary[vertex.particle] = position
+    secondary = {vertex.particle: position
+                 for position, vertex in enumerate(vertices[1:], 1)}
 
     # 1. A child() rule names a daughter of its Vertex that has a Vertex of
     # its own. A depth_below() rule needs at least one secondary Vertex.

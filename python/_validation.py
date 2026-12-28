@@ -6,8 +6,10 @@ a distribution, and the signatures of an interaction model. A new C++
 distribution with these methods needs no change here.
 """
 
+import math
 from collections import Counter
 
+from . import dataclasses as _dataclasses
 from . import distributions as _d
 from . import injection as _injection
 from . import interactions as _interactions
@@ -46,10 +48,7 @@ def validate_ordering(distributions):
     """
     available = set()
     for i, dist in enumerate(distributions):
-        if not hasattr(dist, "RequiredVariables"):
-            continue
-        required = dist.RequiredVariables()
-        missing = required - available
+        missing = dist.RequiredVariables() - available
         if missing:
             missing_names = sorted(v.name for v in missing)
             raise ConfigurationError(
@@ -58,17 +57,16 @@ def validate_ordering(distributions):
                 f"not covered by preceding distributions. "
                 f"Available so far: {sorted(v.name for v in available)}"
             )
-        if hasattr(dist, "ProvidedVariables"):
-            newly_set = dist.ProvidedVariables()
-            overlap = newly_set & available
-            if overlap:
-                raise ConfigurationError(
-                    f"Distribution {type(dist).__name__} (index {i}) sets "
-                    f"variables {sorted(v.name for v in overlap)} that have "
-                    f"already been set by preceding distributions. "
-                    f"Available so far: {sorted(v.name for v in available)}"
-                )
-            available |= newly_set
+        newly_set = dist.ProvidedVariables()
+        overlap = newly_set & available
+        if overlap:
+            raise ConfigurationError(
+                f"Distribution {type(dist).__name__} (index {i}) sets "
+                f"variables {sorted(v.name for v in overlap)} that have "
+                f"already been set by preceding distributions. "
+                f"Available so far: {sorted(v.name for v in available)}"
+            )
+        available |= newly_set
 
 
 def validate_injection_distributions(distributions):
@@ -85,8 +83,7 @@ def validate_injection_distributions(distributions):
     """
     covered = set()
     for distribution in distributions:
-        if hasattr(distribution, "ProvidedVariables"):
-            covered |= distribution.ProvidedVariables()
+        covered |= distribution.ProvidedVariables()
 
     missing = sorted(var.name for var in _REQUIRED_INJECTION_VARIABLES - covered)
     if not covered & _REQUIRED_INJECTION_VERTEX:
@@ -239,11 +236,9 @@ def build_template_record(signature, *, primary_mass=0.02, energy=0.05):
     The primary moves along z. Each daughter has a mass of 1 MeV and no
     momentum yet. The numbers are arbitrary; no event is generated from them.
     """
-    import math
-    import siren
     n_sec = len(signature.secondary_types)
     pz = math.sqrt(max(energy * energy - primary_mass * primary_mass, 0.0))
-    rec = siren.dataclasses.InteractionRecord()
+    rec = _dataclasses.InteractionRecord()
     rec.signature.primary_type = signature.primary_type
     rec.signature.target_type = signature.target_type
     rec.signature.secondary_types = list(signature.secondary_types)
@@ -320,7 +315,7 @@ def audit_overrides(interactions):
     the versions of the base class only raise.
 
     Args:
-        interactions: A list of models or an InteractionCollection.
+        interactions: A list of models.
 
     Raises:
         ConfigurationError: A model lacks a required method, or leaves primary,
@@ -328,9 +323,7 @@ def audit_overrides(interactions):
     """
     from . import models as _models  # models imports this module
 
-    if hasattr(interactions, "GetCrossSections"):
-        interactions = list(interactions.GetCrossSections()) + list(interactions.GetDecays())
-    for model in interactions or []:
+    for model in interactions:
         if not is_python_subclass(model):
             continue
         if isinstance(model, _interactions.CrossSection):

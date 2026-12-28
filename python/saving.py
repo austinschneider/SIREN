@@ -32,7 +32,6 @@ import warnings
 import numpy
 
 from . import injection as _injection
-from .errors import NotSerializableError
 
 __all__ = ["save", "load"]
 
@@ -60,32 +59,44 @@ def save(path, obj, *, overwrite=False):
     if os.path.exists(path) and not overwrite:
         raise FileExistsError("%s exists; pass overwrite=True to replace it" % path)
 
-    # 1. The event factors of every Weighter in obj.
-    named = _named_items(obj)
+    # The saved objects, each with the name it has in the header.
+    if isinstance(obj, dict):
+        named = list(obj.items())
+    elif isinstance(obj, (list, tuple)):
+        named = [("[%d]" % i, item) for i, item in enumerate(obj)]
+    else:
+        named = [("object", obj)]
+
+    # 1. A pickle stores an event factor by its module and name, so a function
+    # of the run script can be read only by that script.
     for _, item in named:
-        if isinstance(item, _injection.Weighter):
-            _check_event_factors(item)
+        if not isinstance(item, _injection.Weighter) or item.event_factor is None:
+            continue
+        factors = item.event_factor
+        for factor in factors if isinstance(factors, (list, tuple)) else [factors]:
+            if getattr(factor, "__module__", type(factor).__module__) == "__main__":
+                name = getattr(factor, "__qualname__", type(factor).__qualname__)
+                warnings.warn(
+                    "__main__.%s is defined in the run script; the file can be read only "
+                    "where __main__ defines %s as well. Move it to a module to keep the "
+                    "file readable." % (name, name), UserWarning, stacklevel=2)
 
     # 2. Pickle the object.
     body = pickle.dumps(obj, protocol=pickle.HIGHEST_PROTOCOL)
 
     # 3. The header: the classes, the run of each injector, and the versions.
-    def class_name(value):
-        return "%s.%s" % (type(value).__module__, type(value).__qualname__)
-
+    classes = ["%s.%s" % (type(item).__module__, type(item).__qualname__) for _, item in named]
     if isinstance(obj, dict):
-        contents = {str(key): class_name(value) for key, value in obj.items()}
-    elif isinstance(obj, (list, tuple)):
-        contents = [class_name(value) for value in obj]
+        contents = dict(zip(map(str, obj), classes))
     else:
-        contents = class_name(obj)
+        contents = classes if isinstance(obj, (list, tuple)) else classes[0]
     # The run of each injector: its weights divide by total_attempts.
     runs = []
     for name, item in named:
         if isinstance(item, _injection.Injector):
             runs.append(_run_record(name, item.engine))
         elif isinstance(item, _injection.Weighter):
-            for i, injector in enumerate(item.injectors or []):
+            for i, injector in enumerate(item.injectors):
                 runs.append(_run_record("%s.injectors[%d]" % (name, i),
                                         getattr(injector, "engine", injector)))
     header = {
@@ -151,42 +162,6 @@ def load(path, *, header_only=False):
                       % (path, header["siren"], _package_version("siren")),
                       UserWarning, stacklevel=2)
     return obj
-
-
-def _named_items(obj):
-    """Return (name, item) for each entry of a dictionary, list or tuple, else for obj itself."""
-    if isinstance(obj, dict):
-        return list(obj.items())
-    if isinstance(obj, (list, tuple)):
-        return [("[%d]" % i, item) for i, item in enumerate(obj)]
-    return [("object", obj)]
-
-
-def _check_event_factors(weighter):
-    """Refuse a lambda as event_factor; warn for a function of the run script.
-
-    A pickle stores a function by its module and name, so a lambda cannot be
-    stored, and a function of the run script can be read only by that script.
-    """
-    factors = weighter.event_factor
-    if factors is None:
-        factors = []
-    elif not isinstance(factors, (list, tuple)):
-        factors = [factors]
-    for factor in factors:
-        if getattr(factor, "__name__", None) == "<lambda>":
-            raise NotSerializableError(
-                "event_factor is a lambda function, which a pickle cannot store. "
-                "Define it with def in an importable module.",
-                offenders=["event_factor"])
-        module = getattr(factor, "__module__", type(factor).__module__)
-        if module == "__main__":
-            name = getattr(factor, "__qualname__", type(factor).__qualname__)
-            # stacklevel 3 is the caller of siren.save.
-            warnings.warn(
-                "__main__.%s is defined in the run script; the file can be read only "
-                "where __main__ defines %s as well. Move it to a module to keep the "
-                "file readable." % (name, name), UserWarning, stacklevel=3)
 
 
 def _run_record(where, engine):

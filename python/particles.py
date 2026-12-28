@@ -23,19 +23,10 @@ from . import dataclasses as _dc
 _PT = _dc.ParticleType
 
 # ------------------------------------------------------------------ #
-#  Auto-export every enum member as a module-level attribute           #
+#  Every name of the C++ enum                                          #
 # ------------------------------------------------------------------ #
 
-_name_to_type = {}
-_sentinel = _PT.NuMu  # known member to identify the enum type
-
-for _name in dir(_PT):
-    if _name.startswith("_"):
-        continue
-    _val = getattr(_PT, _name)
-    if isinstance(_val, type(_sentinel)):
-        globals()[_name] = _val
-        _name_to_type[_name] = _val
+_name_to_type = dict(_PT.__members__)
 
 # ------------------------------------------------------------------ #
 #  Human-friendly aliases                                              #
@@ -48,13 +39,9 @@ _aliases = {
     "Proton": "PPlus",
 }
 
-for _alias, _canonical in _aliases.items():
-    if _canonical in _name_to_type:
-        globals()[_alias] = _name_to_type[_canonical]
-        _name_to_type[_alias] = _name_to_type[_canonical]
+_name_to_type.update((alias, _PT.__members__[name]) for alias, name in _aliases.items())
 
-# Clean up loop variables from module namespace
-del _name, _val, _alias, _canonical, _sentinel
+globals().update(_name_to_type)
 
 
 def resolve(name_or_type):
@@ -68,7 +55,7 @@ def resolve(name_or_type):
         ValueError: The name or the PDG code is not a known particle.
         TypeError: The argument is none of these types.
     """
-    if isinstance(name_or_type, type(_PT.NuMu)):
+    if isinstance(name_or_type, _PT):
         return name_or_type
     if isinstance(name_or_type, str):
         if name_or_type in _name_to_type:

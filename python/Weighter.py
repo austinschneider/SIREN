@@ -2,10 +2,9 @@ from . import utilities as _utilities
 from . import dataclasses as _dataclasses
 from . import interactions as _interactions
 from . import injection as _injection
-from . import Injector as _Injector_module
 from . import particles as _particles
 from . import errors as _errors
-from ._copy import copy_state
+from .Injector import Injector as _PyInjector, _copy_state, _models
 from .errors import ConfigurationError
 from ._validation import (
     audit_overrides, python_subclass_offenders, validate_reweighting_compatibility,
@@ -23,38 +22,21 @@ import numpy as np
 _Injector = _injection._Injector
 _Weighter = _injection._Weighter
 
-_PyInjector = _Injector_module.Injector
-
 CrossSection = _interactions.CrossSection
 Decay = _interactions.Decay
 InteractionTree = _dataclasses.InteractionTree
 
 
-def _checked_weight(value, label="event weight", *label_args):
-    """Validate a real scalar, formatting diagnostic labels only on failure."""
-    if not isinstance(value, Real):
-        raise _utilities.WeightCalculationError(
-            "{} must be a real scalar, got {!r}".format(
-                label.format(*label_args), value))
-    # A negative Real (e.g. Fraction) can underflow to -0.0 during float().
-    if value < 0:
-        raise _utilities.WeightCalculationError(
-            "{} must be finite and nonnegative, got {!r}".format(
-                label.format(*label_args), value))
+def _checked_weight(value, label):
+    """Return a weight or a factor as a float, checked to be finite and not negative."""
     try:
-        weight = float(value)
-    except OverflowError as exc:
+        weight = float(value) if isinstance(value, Real) and value >= 0 else math.nan
+    except OverflowError:
+        weight = math.inf
+    if not math.isfinite(weight):
         raise _utilities.WeightCalculationError(
-            "{} is not finite: {!r}".format(
-                label.format(*label_args), value)) from exc
-    if not math.isfinite(weight) or weight < 0:
-        raise _utilities.WeightCalculationError(
-            "{} must be finite and nonnegative, got {!r}".format(
-                label.format(*label_args), value))
+            "{} must be a finite number that is not negative, got {!r}".format(label, value))
     return weight
-
-
-_models = _Injector_module._models
 
 
 def _same_models(first, second):
@@ -87,8 +69,7 @@ class Weighter:
                  detector_model=None, primary_type=None, primary_interactions=None,
                  primary_physical_distributions=None, secondary_interactions=None,
                  secondary_physical_distributions=None):
-        """
-        Give the injectors and the physical side of the weight.
+        """Give the injectors and the physical side of the weight.
 
             weighter = Weighter(
                 injector,
@@ -358,15 +339,11 @@ class Weighter:
         Returns:
             The weight, as a float.
         """
-
-        weight = _checked_weight(self.engine.EventWeight(interaction_tree),
-                                 "base event weight")
+        weight = _checked_weight(self.engine.EventWeight(interaction_tree), "event weight")
         for function in self.__event_factors:
-            factor = _checked_weight(function(interaction_tree), "event factor")
-            weight = _checked_weight(weight * factor,
-                                     "corrected event weight (base={!r}, event_factor={!r})",
-                                     weight, factor)
-        return weight
+            weight *= _checked_weight(function(interaction_tree), "event factor")
+        # The product of finite numbers can still overflow.
+        return _checked_weight(weight, "event weight times event factor")
 
     def event_weight(self, interaction_tree: InteractionTree) -> float:
         """Calculate the weight of an event; the same as ``weighter(tree)``."""
@@ -388,7 +365,8 @@ class Weighter:
         weights = []
         for index, event in enumerate(events):
             try:
-                weights.append(_checked_weight(self(event)))
+                # A subclass may return a value of its own, so it is checked here.
+                weights.append(_checked_weight(self(event), "event weight"))
             except _utilities.WeightCalculationError as exc:
                 error = _utilities.WeightCalculationError(
                     "Event {}: {}".format(index, exc))
@@ -465,15 +443,25 @@ class Weighter:
             raise ValueError("Unsupported Weighter pickle state")
         self.__weighter = _Weighter.__new__(_Weighter)
         self.__weighter.__setstate__(state["engine"])
+        # The configuration, read back from the C++ weighter.
         self.__injectors = list(self.__weighter.GetInjectors())
-        self._restore_engine_configuration()
+        self.__detector_model = self.__weighter.GetDetectorModel()
+        primary = self.__weighter.GetPrimaryPhysicalProcess()
+        self.__primary_type = primary.primary_type
+        self.__primary_interactions = _models(primary)
+        self.__primary_physical_distributions = list(primary.distributions)
+        secondaries = self.__weighter.GetSecondaryPhysicalProcesses()
+        self.__secondary_interactions = {
+            process.primary_type: _models(process) for process in secondaries}
+        self.__secondary_physical_distributions = {
+            process.primary_type: list(process.distributions) for process in secondaries}
         self.__dict__.update(state["python"])
         self.event_factor = state.get("event_factor")
 
     # copy.copy shares the C++ weighter and skips the save check.
     # copy.deepcopy goes through the pickle and has its limits.
     def __copy__(self):
-        return copy_state(self)
+        return _copy_state(self)
 
     def _guard_serializable(self):
         """Raise NotSerializableError for what the pickle of a weighter cannot hold."""
@@ -493,19 +481,6 @@ class Weighter:
                 "physics on reload:\n  - " + "\n  - ".join(offenders),
                 offenders=offenders)
 
-    def _restore_engine_configuration(self):
-        self.__detector_model = self.__weighter.GetDetectorModel()
-        primary_process = self.__weighter.GetPrimaryPhysicalProcess()
-        self.__primary_type = primary_process.primary_type
-        self.__primary_interactions = _models(primary_process)
-        self.__primary_physical_distributions = list(primary_process.distributions)
-        self.__secondary_interactions = {}
-        self.__secondary_physical_distributions = {}
-        for secondary_process in self.__weighter.GetSecondaryPhysicalProcesses():
-            stype = secondary_process.primary_type
-            self.__secondary_interactions[stype] = _models(secondary_process)
-            self.__secondary_physical_distributions[stype] = list(
-                secondary_process.distributions)
 
     @property
     def weight_unit(self) -> str:
@@ -524,44 +499,28 @@ class Weighter:
     def engine(self) -> _Weighter:
         """The raw C++ weighter, excluding the Python ``event_factor``."""
         if self.__weighter is None:
-            self.__initialize_weighter()
+            self._build()
         return self.__weighter
 
-    def __initialize_weighter(self):
-        injectors = [
-            injector.engine
-            if isinstance(injector, _PyInjector) else injector
-            for injector in self.__injectors
-        ]
+    def _build(self):
+        """Check the configuration and construct the C++ weighter."""
+        engines = [injector.engine if isinstance(injector, _PyInjector) else injector
+                   for injector in self.__injectors]
 
-        primary_type = self.primary_type
-        primary_interaction_collection = _interactions.InteractionCollection(
-            primary_type, self.primary_interactions
-        )
-        primary_process = _injection.PhysicalProcess(
-            primary_type, primary_interaction_collection
-        )
-        primary_process.distributions = self.primary_physical_distributions
-
-        for injector in injectors:
-            generated = injector.GetPrimaryProcess()
-            validate_creation_position(generated, is_primary=True)
-            for process in injector.GetSecondaryProcessMap().values():
+        # 1. The generation side of each injector must cover the physical side.
+        for engine in engines:
+            primary = engine.GetPrimaryProcess()
+            validate_creation_position(primary, is_primary=True)
+            for process in engine.GetSecondaryProcessMap().values():
                 validate_creation_position(process, is_primary=False)
             validate_reweighting_compatibility(
-                generated.distributions,
-                self.primary_physical_distributions,
-                compute_position_probability=(
-                    generated.weighting_mode.compute_position_probability),
-            )
+                primary.distributions, self.__primary_physical_distributions,
+                compute_position_probability=primary.weighting_mode.compute_position_probability)
 
-        self.__weighter_primary_phys = primary_process
-
-        secondary_interactions = self.secondary_interactions
-        secondary_physical_distributions = self.secondary_physical_distributions
-        # A secondary has no source of its own: its position and final state
+        # 2. A secondary has no source of its own: its position and final state
         # are weighted from its parent and from the physical models.
-        stated = sorted(t.name for t, d in secondary_physical_distributions.items() if d)
+        stated = sorted(ptype.name for ptype, distributions
+                        in self.__secondary_physical_distributions.items() if distributions)
         if stated:
             warnings.warn(
                 "secondary_physical_distributions is not empty for {}. The position "
@@ -569,28 +528,22 @@ class Weighter:
                 "distribution in this list multiplies the weight of the vertex once "
                 "more.".format(", ".join(stated)), RuntimeWarning, stacklevel=3)
 
-        secondary_processes = []
-        self.__weighter_secondary_phys = {}
-        for secondary_type, models in secondary_interactions.items():
-            secondary_interaction_collection = _interactions.InteractionCollection(
-                secondary_type, models
-            )
-            secondary_process = _injection.PhysicalProcess(
-                secondary_type, secondary_interaction_collection
-            )
-            secondary_process.distributions = secondary_physical_distributions.get(
-                secondary_type, [])
-            secondary_processes.append(secondary_process)
-            self.__weighter_secondary_phys[secondary_type] = secondary_process
+        # 3. One C++ physical process per particle type, then the C++ weighter.
+        def physical_process(particle_type, models, distributions):
+            process = _injection.PhysicalProcess(
+                particle_type, _interactions.InteractionCollection(particle_type, models))
+            process.distributions = distributions
+            return process
 
         self.__weighter = _Weighter(
-            injectors,
-            self.detector_model,
-            primary_process,
-            secondary_processes,
-        )
+            engines, self.__detector_model,
+            physical_process(self.__primary_type, self.__primary_interactions,
+                             self.__primary_physical_distributions),
+            [physical_process(ptype, models,
+                              self.__secondary_physical_distributions.get(ptype, []))
+             for ptype, models in self.__secondary_interactions.items()])
 
-        # Warn about values without a stated unit.
+        # 4. Warn about values without a stated unit.
         unit = self.__weighter.GetWeightUnit()
         if unit.unstated:
             warnings.warn(

@@ -3,7 +3,6 @@ from . import injection as _injection
 from . import _validation
 from . import errors as _errors
 from . import expand as _expand
-from ._copy import copy_state
 from .errors import ConfigurationError
 from .report import InjectionReport
 from .vertex import Vertex
@@ -12,7 +11,6 @@ import copy
 import operator
 import pickle
 import warnings
-from functools import wraps
 
 _Injector = _injection._Injector
 
@@ -82,6 +80,13 @@ def _models(process):
     """Return the interaction models of a C++ process: cross sections, then decays."""
     return (list(process.interactions.GetCrossSections())
             + list(process.interactions.GetDecays()))
+
+
+def _copy_state(source):
+    """Return a new object of the class of `source` that shares its attributes."""
+    result = object.__new__(type(source))
+    result.__dict__ = source.__dict__.copy()
+    return result
 
 
 class Injector:
@@ -287,8 +292,7 @@ class Injector:
         if on_shortfall not in ("warn", "raise", "ignore"):
             raise ValueError("on_shortfall must be 'warn', 'raise' or 'ignore', got {!r}"
                              .format(on_shortfall))
-        self._build()
-        if self.__injector.Finished():
+        if self.engine.Finished():
             warnings.warn("the run of this injector is complete, so generate() gives no "
                           "events; reset(attempts=N) or reset(events=N) starts a new run",
                           RuntimeWarning, stacklevel=2)
@@ -444,17 +448,17 @@ class Injector:
 
     # A copy draws its own run number. copy.copy shares the models; copy.deepcopy does not.
     def __copy__(self):
-        result = copy_state(self)
+        result = _copy_state(self)
         if self.__injector is not None:
             result.__injector = copy.copy(self.__injector)
         return result
 
     def __deepcopy__(self, memo):
         # The models are copied through the C++ archive, so the injector is built first.
-        self._build()
-        result = copy_state(self)
+        engine = self.engine
+        result = _copy_state(self)
         memo[id(self)] = result
-        result.__injector = copy.deepcopy(self.__injector, memo)
+        result.__injector = copy.deepcopy(engine, memo)
         result.__stopping_revision = result.__injector.GetStoppingConditionRevision()
         return result
 
@@ -463,7 +467,7 @@ class Injector:
     # ------------------------------------------------------------------ #
 
     def __getstate__(self):
-        self._build()
+        engine = self.engine
         self._guard_serializable(keeps_stopping_function=True)
         condition = self.stopping_condition
         if condition is not None and not isinstance(condition, _injection.SecondaryExpansion):
@@ -480,7 +484,7 @@ class Injector:
                     "Injector(stopping_condition=...), or use Vertex(expand=[...])."
                     .format(type(error).__name__, error),
                     offenders=["stopping condition is not picklable"]) from error
-        return (self.__seed, condition, self.__injector._getstate_without_callback())
+        return (self.__seed, condition, engine._getstate_without_callback())
 
     def __setstate__(self, state):
         if len(state) != 3:
@@ -600,17 +604,13 @@ class Injector:
         if self.__injector is not None:
             self.__injector.Reset(self.__injector.Plan())
 
-    @wraps(_Injector.NewRecord)
     def new_record(self):
+        """Return an InteractionRecord with the primary type and nothing sampled yet."""
         return self.engine.NewRecord()
-    new_record.__name__ = "new_record"
-    new_record.__doc__ = _Injector.NewRecord.__doc__.replace("NewRecord", "new_record")
 
-    @wraps(_Injector.GenerateEvent)
     def generate_event(self):
+        """Make one attempt and return its InteractionTree, which is empty if it failed."""
         return self.engine.GenerateEvent()
-    generate_event.__name__ = "generate_event"
-    generate_event.__doc__ = _Injector.GenerateEvent.__doc__.replace("GenerateEvent", "generate_event")
 
     @property
     def density_variables(self):

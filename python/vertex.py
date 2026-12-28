@@ -207,7 +207,7 @@ class Vertex:
         distributions = list(self.distributions)
         if is_primary and not any(
                 _distributions.DistributionVariable.PrimaryMass in d.ProvidedVariables()
-                for d in distributions if hasattr(d, "ProvidedVariables")):
+                for d in distributions):
             defined = particle in _particles._defined_mass
             try:
                 mass = _particles.mass(particle)
@@ -274,14 +274,14 @@ class Vertex:
 
             for signature, proposal in proposal_of.items():
                 if isinstance(proposal, _proposals.Proposal):
-                    proposal = _proposals.Mixture([(proposal.weight, proposal)])
+                    proposal = _proposals.Mixture([(1.0, proposal)])
                 if not isinstance(proposal, _proposals.Mixture):
                     raise TypeError(
                         "Vertex(final_state=...): expected a proposals.Proposal, a "
                         "proposals.Mixture or a dictionary of them, got {!r}"
                         .format(type(proposal).__name__))
                 process.SetFinalStateProposal(signature, proposal._compile(
-                    signature, detector=detector, models=[model_of[signature]]))
+                    signature, model=model_of[signature], detector=detector))
 
         process.weighting_mode = (
             _injection.VertexWeightingMode.PropagatedFromCreation()
