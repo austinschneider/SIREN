@@ -32,18 +32,18 @@ import siren
 
 # 1. The detector and the interaction model.
 detector = siren.load_detector("IceCube")
+numu = siren.particles.NuMu     # muon neutrino
 processes, _ = siren.load_processes(
     "CSMSDISSplines",
-    primary_types=["NuMu"],     # muon neutrino, ParticleType.NuMu
+    primary_types=[numu],
     target_types=["Nucleon"],   # isoscalar nucleon, ParticleType.Nucleon
     isoscalar=True,
     process_types=["CC"],
 )
-numu = siren.particles.resolve("NuMu")   # the key of processes
 
 # 2. What a muon neutrino does, and how its interactions are generated.
 primary = siren.Vertex(
-    "NuMu",                     # muon neutrino
+    numu,
     processes[numu],
     distributions=[
         siren.distributions.PrimaryMass(0),

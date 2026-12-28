@@ -90,14 +90,14 @@ import siren
 
 # 1. The detector and the interaction model.
 detector = siren.load_detector("IceCube")
+numu = siren.particles.NuMu     # muon neutrino
 processes, _ = siren.load_processes(
     "CSMSDISSplines",
-    primary_types=["NuMu"],     # muon neutrino, ParticleType.NuMu
+    primary_types=[numu],
     target_types=["Nucleon"],   # isoscalar nucleon, ParticleType.Nucleon
     isoscalar=True,
     process_types=["CC"],
 )
-numu = siren.particles.resolve("NuMu")   # the key of processes
 
 # 2. The flux: isotropic, proportional to E^-2 between 1 TeV and 1 PeV.
 #    Assumed size: 1e-8 (E / GeV)^-2 per (GeV cm^2 s sr), for one year.
@@ -112,7 +112,7 @@ normalization = siren.distributions.NormalizationConstant(neutrinos_per_m2, unit
 
 # 3. What a muon neutrino does, and how its interactions are generated.
 primary = siren.Vertex(
-    "NuMu",                     # muon neutrino
+    numu,
     processes[numu],
     distributions=[
         siren.distributions.PrimaryMass(0),
@@ -306,8 +306,9 @@ You can name a particle type in three ways:
 of the process loaders.
 
 The loaders return dictionaries whose keys are `ParticleType` values. The
-example therefore converts the name once, with
-`siren.particles.resolve("NuMu")`, and uses the result as the key.
+example therefore names the particle once, as `siren.particles.NuMu`, and uses
+that value as the key. `siren.particles.resolve("NuMu")` gives the same value
+from a name or a PDG code.
 
 ### Listing the distributions
 
