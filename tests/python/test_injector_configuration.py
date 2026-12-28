@@ -101,6 +101,18 @@ def test_vertex_injector_rejects_process_keywords():
         inj.Injector(events=2, detector=reference.detector_model,
                      primary=reference.primary,
                      primary_interactions=reference.primary.interactions)
+    # The older keywords of the primary do not replace a Vertex of a secondary.
+    primary = reference.primary
+    with pytest.warns(DeprecationWarning), pytest.raises(
+            TypeError, match="both Vertex objects and process keywords"):
+        inj.Injector(events=2, detector=reference.detector_model,
+                     primary_type=primary.particle,
+                     primary_interactions=primary.interactions,
+                     primary_injection_distributions=primary.distributions,
+                     secondaries=[_injector().secondaries[0]])
+    # The older name of the detector alone goes with Vertex objects.
+    with pytest.warns(DeprecationWarning, match="detector_model"):
+        inj.Injector(events=2, detector_model=reference.detector_model, primary=primary)
 
 
 def test_weighter_rejects_unknown_arguments():

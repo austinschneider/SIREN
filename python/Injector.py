@@ -149,7 +149,7 @@ class Injector:
                 raise TypeError("Supply detector or detector_model, not both")
             detector = detector_model
         if older_processes:
-            if primary is not None:
+            if primary is not None or secondaries:
                 raise TypeError("Cannot give both Vertex objects and process keywords: "
                                 + ", ".join(older_processes))
             primary, secondaries = _vertices_from_older_keywords(
