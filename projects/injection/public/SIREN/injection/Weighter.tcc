@@ -403,7 +403,8 @@ double ProcessWeighter<ProcessType>::PhysicalProbability(
                     throw siren::utilities::WeightCalculationError(
                         "The survival from the creation point to the injection bounds is NaN");
                 }
-                // Creation point hundreds of decay lengths before the bounds: survival 0 as a double.
+                // The creation point is hundreds of decay lengths before the bounds. A survival
+                // below the smallest normal double, beyond about 708 lengths, is taken as 0.
                 survival = 0.0;
                 if (survival_underflow) *survival_underflow = true;
             }

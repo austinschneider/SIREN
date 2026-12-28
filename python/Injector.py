@@ -301,9 +301,6 @@ class Injector:
     def _generate(self, on_failure, on_shortfall):
         """Run the loop of generate(), after its arguments are checked."""
         engine = self.__injector
-        # The failure record counts each failed attempt by cause. A failed
-        # attempt that adds no geometry miss had another cause.
-        misses = self._geometry_misses() if on_failure == "raise" else 0
         # The call that completes the run reports a shortfall; a later call does not.
         finished_before = engine.Finished()
         while not engine.Finished():
@@ -311,10 +308,8 @@ class Injector:
             if not tree.empty:
                 yield tree
                 continue
-            if on_failure == "count":
-                continue
-            if self._geometry_misses() > misses:
-                misses += 1
+            # A path that misses the geometry is no error of the configuration.
+            if on_failure == "count" or engine.GetLastFailureReason() in _GEOMETRY_MISSES:
                 continue
             report = self.report()
             details = "\n".join(
@@ -334,13 +329,6 @@ class Injector:
                 raise _errors.InjectionShortfall(message, report=self.report())
             warnings.warn(_errors.InjectionShortfallWarning(message, report=self.report()),
                           stacklevel=2)
-
-    def _geometry_misses(self):
-        """Return how many failed attempts of the present run missed the geometry."""
-        # Entries map (depth, parent or primary PDG, reason) to (count, exemplar).
-        return sum(count for (_, _, reason), (count, _)
-                   in self.__injector.GetFailureLedger().entries().items()
-                   if reason in _GEOMETRY_MISSES)
 
     def reset(self, *, attempts=None, events=None, max_attempts=None, seed=None):
         """Start a new run with a new plan: ``reset(attempts=N)`` or ``reset(events=N)``.

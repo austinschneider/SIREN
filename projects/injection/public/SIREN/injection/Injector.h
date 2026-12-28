@@ -168,6 +168,7 @@ protected:
     unsigned int unregistered_secondary_count_ = 0;
     FailureLedger failure_ledger_;
     std::string last_failure_message_;
+    siren::utilities::FailureReason last_failure_reason_ = siren::utilities::FailureReason::Unspecified;
     std::shared_ptr<SecondaryExpansion> secondary_expansion_;
     std::size_t stopping_condition_revision_ = 0;
     siren::dataclasses::InteractionTree last_failed_tree_;
@@ -322,6 +323,8 @@ public:
 
     unsigned int UnregisteredSecondaryCount() const;
     std::string GetLastFailureMessage() const;
+    // The cause of the most recent failed attempt of the present run.
+    siren::utilities::FailureReason GetLastFailureReason() const;
     siren::dataclasses::InteractionTree const & GetLastFailedTree() const;
     FailureLedger const & GetFailureLedger() const;
 

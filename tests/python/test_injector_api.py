@@ -712,8 +712,10 @@ def test_on_failure_raise_counts_a_secondary_that_finds_no_target():
 
 
 def test_on_failure_raise_stops_at_a_failure_that_is_not_a_miss(monkeypatch):
-    # Every attempt misses; the miss count and report are replaced to give a
-    # KinematicallyForbidden failure, which no simple model gives.
+    # Every attempt misses. The miss is made to count as another failure, and
+    # the report is replaced to give a KinematicallyForbidden failure, which no
+    # simple model gives.
+    import sys
     from types import SimpleNamespace
     inj = _forced_failure_injector(events=3, max_attempts=10)
     row = SimpleNamespace(
@@ -722,7 +724,7 @@ def test_on_failure_raise_stops_at_a_failure_that_is_not_a_miss(monkeypatch):
         exemplar="no channel is open", count=1)
     report = SimpleNamespace(by_vertex=[row])
     monkeypatch.setattr(inj, "report", lambda: report)
-    monkeypatch.setattr(inj, "_geometry_misses", lambda: 0)
+    monkeypatch.setattr(sys.modules[injection.Injector.__module__], "_GEOMETRY_MISSES", ())
     with pytest.raises(siren.errors.GenerationFailure,
                        match="KinematicallyForbidden at depth 0, particle NuMu") as failure:
         list(inj.generate(on_failure="raise"))

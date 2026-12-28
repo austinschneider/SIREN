@@ -152,6 +152,7 @@ void Injector::Reset(RunPlan const & plan, bool warn) {
     unregistered_secondary_count_ = 0;
     failure_ledger_.Clear();
     last_failure_message_.clear();
+    last_failure_reason_ = siren::utilities::FailureReason::Unspecified;
     last_failed_tree_ = siren::dataclasses::InteractionTree();
 }
 
@@ -501,6 +502,7 @@ siren::dataclasses::InteractionTree Injector::GenerateEvent() {
         int primary_pdg = static_cast<int>(primary_process->GetPrimaryType());
         failure_ledger_.Record(0, primary_pdg, e.reason(), e.what());
         last_failure_message_ = e.what();
+        last_failure_reason_ = e.reason();
         // A vertex distribution can fail before Finalize sets the signature;
         // the primary type is set here so that the partial tree names it.
         if(record.signature.primary_type == siren::dataclasses::ParticleType::unknown) {
@@ -564,6 +566,7 @@ siren::dataclasses::InteractionTree Injector::GenerateEvent() {
                     message = std::string(e.what()) + " (secondary pdg " + std::to_string(current_secondary_pdg) + ")";
                 failure_ledger_.Record(secondary_depth, parent_or_primary_pdg, e.reason(), message);
                 last_failure_message_ = e.what();
+                last_failure_reason_ = e.reason();
                 last_failed_tree_ = std::move(tree);
                 return siren::dataclasses::InteractionTree();
             }
@@ -686,6 +689,10 @@ unsigned int Injector::UnregisteredSecondaryCount() const {
 
 std::string Injector::GetLastFailureMessage() const {
     return last_failure_message_;
+}
+
+siren::utilities::FailureReason Injector::GetLastFailureReason() const {
+    return last_failure_reason_;
 }
 
 siren::dataclasses::InteractionTree const & Injector::GetLastFailedTree() const {
