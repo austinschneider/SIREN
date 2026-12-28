@@ -167,6 +167,35 @@ def test_injectors_with_different_models_need_physical_interactions():
     assert w.secondary_interactions[PT.NuMu][0] is chosen
 
 
+def _injector_of(models):
+    return injection.Injector(
+        detector=_load_ccm_detector(), events=5, max_attempts=5000, seed=71,
+        primary=siren.Vertex(PT.NuMu, models, distributions=_distributions(25.0)))
+
+
+def test_each_model_of_one_injector_is_matched_by_one_model_of_the_other():
+    dummy, other = interactions.DummyCrossSection(), _OtherCrossSection()
+    repeated = _injector_of([dummy, interactions.DummyCrossSection()])
+    mixed = _injector_of([dummy, other])
+    for injectors in ([repeated, mixed], [mixed, repeated]):
+        with pytest.raises(ConfigurationError, match="different interaction models for NuMu"):
+            injection.Weighter(injectors)
+    # The order of the models in a list does not matter.
+    injection.Weighter([mixed, _injector_of([other, dummy])])
+
+
+def test_a_particle_is_named_once_in_a_dictionary_of_the_physical_side():
+    inj = _injector()
+    model = interactions.DummyCrossSection()
+    with pytest.raises(ConfigurationError, match="physical_interactions names NuMu more than once"):
+        injection.Weighter(inj, physical_interactions={"NuMu": model, 14: model})
+    # The older keywords name a particle by its name, its type or its PDG code as well.
+    with pytest.warns(DeprecationWarning), pytest.raises(
+            ConfigurationError, match="different models for NuMu"):
+        injection.Weighter(inj, primary_interactions=[model],
+                           secondary_interactions={"NuMu": [_OtherCrossSection()]})
+
+
 def test_injectors_with_different_primary_types_are_refused():
     first = _injector(chain=False)
     other = injection.Injector(

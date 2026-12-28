@@ -41,8 +41,27 @@ def _checked_weight(value, label):
 
 def _same_models(first, second):
     """Return True if two lists hold equal interaction models, in any order."""
-    return len(first) == len(second) and all(
-        any(model == other for other in second) for model in first)
+    unmatched = list(second)
+    for model in first:
+        for position, other in enumerate(unmatched):
+            if model == other:
+                del unmatched[position]
+                break
+        else:
+            return False
+    return not unmatched
+
+
+def _by_particle_type(mapping, name):
+    """Return {ParticleType: value} for a dictionary keyed by particle names, types or PDG codes."""
+    resolved = {}
+    for particle, value in mapping.items():
+        particle_type = _particles.resolve(particle)
+        if particle_type in resolved:
+            raise ConfigurationError(
+                "{} names {} more than once".format(name, particle_type.name))
+        resolved[particle_type] = value
+    return resolved
 
 
 class Weighter:
@@ -191,7 +210,8 @@ class Weighter:
                 "primary_type is {}, but the injectors generate {}".format(
                     _particles.resolve(primary_type).name, injected_type.name))
         if primary_interactions is not None or secondary_interactions is not None:
-            physical_interactions = dict(secondary_interactions or {})
+            physical_interactions = _by_particle_type(
+                secondary_interactions or {}, "secondary_interactions")
             if primary_interactions is not None:
                 stated = physical_interactions.setdefault(injected_type, primary_interactions)
                 if not _same_models(list(stated), list(primary_interactions)):
@@ -202,18 +222,18 @@ class Weighter:
 
         # 4. An entry of physical_interactions replaces the models of the
         # particle type it names, for the primary and for a secondary of that type.
-        for particle, models in (physical_interactions or {}).items():
-            named_type = _particles.resolve(particle)
+        for named_type, models in _by_particle_type(
+                physical_interactions or {}, "physical_interactions").items():
             models = list(models) if isinstance(models, (list, tuple)) else [models]
             if not models or not all(isinstance(model, (CrossSection, Decay)) for model in models):
                 raise TypeError(
                     "physical_interactions[{!r}] must be a Decay, a CrossSection or a "
-                    "list of them that is not empty".format(particle))
+                    "list of them that is not empty".format(named_type.name))
             audit_overrides(models)
             if named_type != injected_type and named_type not in secondary_models:
                 raise ConfigurationError(
                     "physical_interactions names {!r}, which is not a particle type of "
-                    "the injectors".format(particle))
+                    "the injectors".format(named_type.name))
             if named_type == injected_type:
                 primary_models = models
             if named_type in secondary_models:
@@ -231,7 +251,8 @@ class Weighter:
         self.__primary_interactions = primary_models
         self.__primary_physical_distributions = list(physical_distributions or [])
         self.__secondary_interactions = secondary_models
-        self.__secondary_physical_distributions = dict(secondary_physical_distributions or {})
+        self.__secondary_physical_distributions = _by_particle_type(
+            secondary_physical_distributions or {}, "secondary_physical_distributions")
         self.__weighter = None  # the C++ weighter, built at the first use
         self.event_factor = event_factor
 
