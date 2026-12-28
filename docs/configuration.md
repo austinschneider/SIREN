@@ -207,7 +207,8 @@ these the weighter works out the unit of the weights:
 print(weighter.weight_unit)     # 1; cross sections in cm^2, decay widths in GeV
 ```
 
-The text starts with the unit of the weights. `1` is a number of events.
+The text starts with the unit of the weights, which `weighter.weight_unit.unit`
+gives alone. `1` is a number of events.
 Without the `NormalizationConstant` the unit is `m^2`. Without any
 `physical_distributions` it is `m^2 GeV sr`. The second part states the units
 in which SIREN takes every cross section and every decay width.

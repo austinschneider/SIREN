@@ -135,17 +135,19 @@ def _flux(*more):
     return [d.PowerLaw(2.0, 0.5, 5.0), d.IsotropicDirection(), *more]
 
 
-# weight_unit states this after the unit of the weight.
+# The text of weight_unit states this after the unit of the weight.
 _MODEL_UNITS = "; cross sections in cm^2, decay widths in GeV"
 
 
 def _unit_without_warning(weighter):
-    """The unit at the start of weight_unit, which must give no warning."""
+    """The unit of the weights, which must give no warning."""
     with warnings.catch_warnings():
         warnings.simplefilter("error", UnstatedUnitWarning)
-        text = weighter.weight_unit
-    assert text.endswith(_MODEL_UNITS)
-    return text[:-len(_MODEL_UNITS)]
+        unit = weighter.weight_unit
+    assert str(unit) == unit.unit + _MODEL_UNITS
+    assert repr(unit) == "WeightUnit({})".format(unit)
+    assert not unit.unstated and not unit.notes
+    return unit.unit
 
 
 def test_without_a_flux_the_generated_variables_remain():
@@ -169,8 +171,10 @@ def test_a_normalization_without_a_unit_warns_and_is_named():
         _injector(), physical_distributions=_flux(d.NormalizationConstant(3.0)))
     with pytest.warns(UnstatedUnitWarning, match="the normalization of NormalizationConstant"):
         unit = weighter.weight_unit
-    assert unit == ("1" + _MODEL_UNITS
-                    + "; no unit is stated for the normalization of NormalizationConstant")
+    assert unit.unit == "1"
+    assert unit.unstated == ["the normalization of NormalizationConstant"]
+    assert str(unit) == ("1" + _MODEL_UNITS
+                         + "; no unit is stated for the normalization of NormalizationConstant")
     tree = list(weighter.injectors[0].generate(on_shortfall="raise"))[0]
     lines = str(weighter.engine.EventWeightWithBreakdown(tree)).splitlines()
     assert lines[3] == "No unit is stated for: the normalization of NormalizationConstant"
@@ -181,7 +185,7 @@ def test_a_python_distribution_without_a_unit_warns_and_is_named():
         _injector(), physical_distributions=[_FlatEnergy(), d.IsotropicDirection()])
     with pytest.warns(UnstatedUnitWarning, match="_FlatEnergy"):
         unit = weighter.weight_unit
-    assert unit == "GeV" + _MODEL_UNITS + "; no unit is stated for _FlatEnergy"
+    assert str(unit) == "GeV" + _MODEL_UNITS + "; no unit is stated for _FlatEnergy"
 
 
 def test_a_python_distribution_can_state_its_unit():
@@ -424,7 +428,7 @@ def test_a_model_without_units_warns_in_the_injector_and_the_weighter(make, mode
 
     weighter = siren.Weighter(injector)
     with pytest.warns(UnstatedUnitWarning, match=re.escape(listed)):
-        unit = weighter.engine.GetWeightUnit()
+        unit = weighter.weight_unit
     assert unit.unstated == names
     assert str(unit) == unit.unit + _MODEL_UNITS + "; no unit is stated for " + listed
 
@@ -453,7 +457,7 @@ def test_a_model_with_stated_units_does_not_warn(make, model):
         warnings.simplefilter("error", UnstatedUnitWarning)
         injector = make(model())
         assert injector.engine.UnstatedUnits() == []
-        assert siren.Weighter(injector).engine.GetWeightUnit().unstated == []
+        assert siren.Weighter(injector).weight_unit.unstated == []
 
 
 @pytest.mark.parametrize("make, base, attribute, unit, expected", [

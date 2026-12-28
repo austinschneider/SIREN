@@ -527,7 +527,8 @@ PYBIND11_MODULE(injection,m) {
         "state no unit.")
     .def_readonly("notes", &WeightUnit::notes,
         "Cases in which the unit does not hold for every event.")
-    .def("__str__", &WeightUnit::Text);
+    .def("__str__", &WeightUnit::Text)
+    .def("__repr__", [](WeightUnit const & unit) { return "WeightUnit(" + unit.Text() + ")"; });
 
   class_<EventWeightBreakdown>(m, "EventWeightBreakdown")
     .def_readonly("total", &EventWeightBreakdown::total)

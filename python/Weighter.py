@@ -510,17 +510,18 @@ class Weighter:
 
 
     @property
-    def weight_unit(self) -> str:
-        """The unit of the weights, written in m, GeV and sr, as text.
+    def weight_unit(self) -> _injection.WeightUnit:
+        """The unit of the weights, as a ``siren.injection.WeightUnit``.
 
-        ``"1"`` is a number of events and ``"m^2"`` an area. A unit such as
-        ``"s^-1"`` from a flux per second is kept. After the unit, the text
-        states the units in which SIREN takes the interaction models, "cross
-        sections in cm^2, decay widths in GeV", and names each value that
-        states no unit. ``engine.GetWeightUnit().unit`` is the unit alone.
-        ``event_factor`` is not included.
+        ``unit`` is the unit in m, GeV and sr, as text: ``"1"`` is a number of
+        events and ``"m^2"`` an area. A unit such as ``"s^-1"`` from a flux per
+        second is kept. ``unstated`` names each value that states no unit, and
+        ``notes`` the cases in which the unit does not hold for every event.
+        ``str()`` gives one line: the unit, the units in which SIREN takes the
+        interaction models, "cross sections in cm^2, decay widths in GeV", and
+        the values without a unit. ``event_factor`` is not included.
         """
-        return str(self.engine.GetWeightUnit())
+        return self.engine.GetWeightUnit()
 
     @property
     def engine(self) -> _Weighter:
