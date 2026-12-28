@@ -86,7 +86,7 @@ class Vertex:
     """
 
     __slots__ = (
-        "particle",
+        "_particle",
         "_resolved_particle",
         "interactions",
         "_generated_decays",
@@ -99,7 +99,6 @@ class Vertex:
     def __init__(self, particle, interactions, *, distributions=None,
                  final_state=None, weighting=None, expand=None, generated_decays=None):
         self.particle = particle
-        self._resolved_particle = _particles.resolve(particle)
         self.interactions = _as_list(interactions)
         if not self.interactions:
             raise TypeError(
@@ -111,6 +110,16 @@ class Vertex:
         self.final_state = final_state
         self.weighting = weighting
         self.expand = None if expand is None else tuple(expand)
+
+    @property
+    def particle(self):
+        """The particle, as it was given: a name, a ParticleType or a PDG code."""
+        return self._particle
+
+    @particle.setter
+    def particle(self, particle):
+        self._resolved_particle = _particles.resolve(particle)
+        self._particle = particle
 
     @property
     def generated_decays(self):

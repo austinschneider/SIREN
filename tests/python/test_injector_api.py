@@ -342,6 +342,16 @@ def test_a_loaded_injector_counts_the_failures_whose_cause_it_does_not_keep():
     assert "10 failures have no recorded cause" in str(report)
 
 
+def test_setting_the_particle_of_a_vertex_sets_its_type():
+    vertex = siren.Vertex("NuMu", interactions.DummyCrossSection())
+    vertex.particle = "NuE"
+    assert vertex.particle == "NuE"
+    assert vertex.as_vertex_spec([]).particle == dc.ParticleType.NuE
+    with pytest.raises(ValueError):
+        vertex.particle = "NoSuchParticle"
+    assert vertex.as_vertex_spec([]).particle == dc.ParticleType.NuE
+
+
 # ------------------------------------------------------------------ #
 #  Secondary trampoline serialization guard                           #
 # ------------------------------------------------------------------ #
