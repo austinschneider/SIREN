@@ -137,9 +137,13 @@ def check_closure(model, record, *, samples=20000, seed=0, tol_sigma=4.0):
         samples: The number of final states drawn from the model, and again from
             the reference sampler.
         seed: The seed of the random numbers.
-        tol_sigma: A correct model fails with at most the two-sided Gaussian tail
-            beyond tol_sigma (6e-5 at 4); each of the m tests uses that tail over
-            m. The errors include those of the reference sample.
+        tol_sigma: The threshold of the tests, in standard errors. With Gaussian
+            errors a correct model fails with at most the two-sided tail beyond
+            tol_sigma (6e-5 at 4); each of the m tests uses that tail over m.
+            The errors include those of the reference sample. They are
+            estimated from the draws, so a peak of the density that no
+            reference draw has met is in neither the mean nor its error, and a
+            correct model with such a peak can fail.
 
     Returns:
         A ClosureReport.

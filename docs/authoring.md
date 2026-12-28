@@ -207,9 +207,12 @@ result is one of three:
 - **passed.** The sampler and the density agree for the momentum, the model
   parameters and the bin size that were tested. This does not show that either
   is the correct physics.
-- **failed.** The report names the check and the region that differs most. A
-  correct model fails with a probability of at most about 6e-5 at the default
-  `tol_sigma=4`.
+- **failed.** The report names the check and the region that differs most. At
+  the default `tol_sigma=4`, a correct model fails with a probability of about
+  6e-5 or less if the reference draws resolve its density. A peak so narrow
+  that the reference draws can miss it makes this probability larger: without
+  a draw in the peak, the density seems not to integrate to one. Raise
+  `samples` for such a model.
 - **incomplete.** The check could not be made, and the report gives the
   reason. The model has no measure from the table, for example, or its density
   is so peaked that few reference draws carry its weight.
