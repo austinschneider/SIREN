@@ -15,7 +15,7 @@ import pickle
 import warnings
 from numbers import Real
 from types import MappingProxyType
-from typing import Callable, List, Optional
+from typing import Callable, List, Tuple, Union
 
 import numpy as np
 
@@ -25,6 +25,7 @@ _Weighter = _injection._Weighter
 CrossSection = _interactions.CrossSection
 Decay = _interactions.Decay
 InteractionTree = _dataclasses.InteractionTree
+EventFactor = Callable[[InteractionTree], float]
 
 
 def _checked_weight(value, label):
@@ -72,10 +73,11 @@ class Weighter:
     injectors state the generation side. The physical side, which is the flux
     and the interaction models of nature, is stated at this object.
 
-    ``weighter(tree)`` includes the optional ``event_factor``.
-    ``interaction_probabilities`` and ``survival_probabilities`` give single
-    factors for one injector, without it. All factors of one weight are in
-    ``engine.EventWeightWithBreakdown(tree)``.
+    ``weighter(tree)`` includes the optional ``event_factor``. The C++
+    weighter, ``engine``, does not: ``interaction_probabilities`` and
+    ``survival_probabilities`` give single factors for one injector, and
+    ``engine.EventWeightWithBreakdown(tree)`` gives all factors of the weight
+    before ``event_factor``.
     """
 
     # Defaults for a pickle that has no event_factor.
@@ -267,8 +269,11 @@ class Weighter:
         super().__setattr__(name, value)
 
     @property
-    def event_factor(self) -> Optional[Callable[[InteractionTree], float]]:
-        """One function or a list of functions that multiply the weight of a tree, or None.
+    def event_factor(self) -> Union[None, EventFactor, Tuple[EventFactor, ...]]:
+        """The function that multiplies the weight of a tree, a tuple of them, or None.
+
+        It can be set to a function, a list of functions or None. The list is
+        read when it is set; a later change to it does not change the weighter.
 
         siren.save and pickle keep a function or a callable object of an
         importable module; a lambda function cannot be kept. A shallow copy shares
@@ -281,13 +286,13 @@ class Weighter:
         if factor is None:
             factors = ()
         elif isinstance(factor, (list, tuple)):
-            factors = tuple(factor)
+            factors = factor = tuple(factor)
         else:
             factors = (factor,)
         if not all(callable(f) for f in factors):
             raise TypeError("event_factor must be a function, a list of functions, or None")
-        self.__event_factor = factor
-        self.__event_factors = factors
+        self.__event_factor = factor    # as given; a list is kept as a tuple
+        self.__event_factors = factors  # always a tuple
 
     # The configuration, as given or as read from the injectors. Read only.
     @property

@@ -74,8 +74,31 @@ def test_a_list_of_factors_multiplies_the_weight_by_each(cascade):
     first, second = _Factor(2.0), _Factor(0.75)
     weighted = injection.Weighter(inj, event_factor=[first, second])
     np.testing.assert_array_equal(weighted.weight_all(trees), base * 1.5)
-    assert weighted.event_factor == [first, second]
+    assert weighted.event_factor == (first, second)
     assert len(first.calls) == len(second.calls) == len(trees)
+
+
+def _double(tree):
+    return 2.0
+
+
+def _triple(tree):
+    return 3.0
+
+
+def test_a_list_of_factors_is_read_when_it_is_given():
+    # Without secondaries the injector has no stopping function, which the
+    # pickle of a weighter cannot hold.
+    inj = _injector(chain=False)
+    trees = list(inj.generate(on_shortfall="raise"))
+    base = injection.Weighter(inj).weight_all(trees)
+    factors = [_double]
+    weighted = injection.Weighter(inj, event_factor=factors)
+    factors.append(_triple)
+    assert weighted.event_factor == (_double,)
+    for weighter in (weighted, pickle.loads(pickle.dumps(weighted)), copy.deepcopy(weighted)):
+        np.testing.assert_allclose(weighter.weight_all(trees), 2.0 * base, rtol=1e-12)
+        np.testing.assert_allclose([weighter(tree) for tree in trees], 2.0 * base, rtol=1e-12)
 
 
 @pytest.mark.parametrize("value", [2.0, {}, [lambda tree: 1.0, 2.0]])
