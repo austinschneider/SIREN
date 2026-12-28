@@ -84,7 +84,9 @@ class InjectionReport:
     Attributes:
         attempts: The number of attempts made.
         successes: The number of attempts that gave an event.
-        by_vertex: A list of FailureCount, the largest count first.
+        by_vertex: A list of FailureCount, the largest count first. A saved
+            injector does not keep the causes, so after siren.load the list
+            holds only the failures made since.
         last_failed_tree: The tree of the most recent failed attempt, as far as
             it got. It can be empty.
     """
@@ -107,16 +109,15 @@ class InjectionReport:
         ledger.entries() maps (depth, parent_or_primary_pdg, FailureReason) to
         (count, exemplar).
         """
-        buckets = []
-        for (depth, pdg, reason), (count, exemplar) in ledger.entries().items():
-            buckets.append(FailureCount(depth, pdg, reason, count, exemplar))
-        buckets.sort(key=lambda b: b.count, reverse=True)
-        return cls(attempts, successes, buckets, last_failed_tree)
+        by_vertex = [FailureCount(depth, pdg, reason, count, exemplar)
+                     for (depth, pdg, reason), (count, exemplar) in ledger.entries().items()]
+        by_vertex.sort(key=lambda failure: failure.count, reverse=True)
+        return cls(attempts, successes, by_vertex, last_failed_tree)
 
     @property
     def failures(self) -> int:
-        """The number of failed attempts."""
-        return sum(b.count for b in self.by_vertex)
+        """The number of failed attempts, with or without a recorded cause."""
+        return self.attempts - self.successes
 
     @property
     def efficiency(self) -> float:
@@ -129,24 +130,28 @@ class InjectionReport:
         """Return the FailureCount with the most failed attempts, or None."""
         if not self.by_vertex:
             return None
-        return max(self.by_vertex, key=lambda b: b.count)
+        return max(self.by_vertex, key=lambda failure: failure.count)
 
     def __str__(self):
-        lines = []
-        eff = self.efficiency
-        eff_str = "{:.1%}".format(eff) if math.isfinite(eff) else "n/a"
-        lines.append("InjectionReport: {}/{} succeeded (efficiency {})".format(
-            self.successes, self.attempts, eff_str))
-        if not self.by_vertex:
-            lines.append("  no failures recorded")
+        efficiency = self.efficiency
+        lines = ["InjectionReport: {}/{} succeeded (efficiency {})".format(
+            self.successes, self.attempts,
+            "{:.1%}".format(efficiency) if math.isfinite(efficiency) else "n/a")]
+        if not self.failures:
+            lines.append("  no failures")
             return "\n".join(lines)
-        lines.append("  {:<6} {:<24} {:<26} {:>8}".format(
-            "depth", "particle", "reason", "count"))
-        for b in self.by_vertex:
-            lines.append("  {:<6} {:<24} {:<26} {:>8}".format(
-                b.depth, b.particle, b.reason_name, b.count))
-        dom = self.dominant()
-        if dom is not None:
+        row = "  {:<6} {:<24} {:<26} {:>8}"
+        if self.by_vertex:
+            lines.append(row.format("depth", "particle", "reason", "count"))
+        for failure in self.by_vertex:
+            lines.append(row.format(
+                failure.depth, failure.particle, failure.reason_name, failure.count))
+        without_cause = self.failures - sum(failure.count for failure in self.by_vertex)
+        if without_cause:
+            lines.append("  {} failures have no recorded cause; a saved injector does not "
+                         "keep the causes".format(without_cause))
+        dominant = self.dominant()
+        if dominant is not None:
             lines.append("  dominant: {} ({}x) -- {}".format(
-                dom.reason_name, dom.count, dom.hint))
+                dominant.reason_name, dominant.count, dominant.hint))
         return "\n".join(lines)

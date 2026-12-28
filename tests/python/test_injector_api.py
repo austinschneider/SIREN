@@ -332,6 +332,16 @@ def test_report_is_rendered_after_failures():
     assert report.dominant().reason_name == "NoTargetsOnPath"
 
 
+def test_a_loaded_injector_counts_the_failures_whose_cause_it_does_not_keep():
+    inj = _forced_failure_injector(events=3, max_attempts=10)
+    list(inj.generate(on_shortfall="ignore"))
+    assert inj.report().failures == 10
+    report = pickle.loads(pickle.dumps(inj)).report()
+    assert (report.attempts, report.successes, report.failures) == (10, 0, 10)
+    assert report.by_vertex == []
+    assert "10 failures have no recorded cause" in str(report)
+
+
 # ------------------------------------------------------------------ #
 #  Secondary trampoline serialization guard                           #
 # ------------------------------------------------------------------ #
