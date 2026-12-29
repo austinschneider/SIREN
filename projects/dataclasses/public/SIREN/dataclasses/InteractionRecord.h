@@ -306,8 +306,8 @@ public:
     // sets its mass, if `momentum` has a known mass and no mass was set.
     siren::math::FourMomentum PrimaryFourMomentum() const;
     siren::math::FourMomentum SecondaryFourMomentum(std::size_t index) const;
-    siren::math::FourMomentum OnShellPrimary() const;
-    siren::math::FourMomentum OnShellSecondary(std::size_t index) const;
+    siren::math::FourMomentum OnShellPrimaryFourMomentum() const;
+    siren::math::FourMomentum OnShellSecondaryFourMomentum(std::size_t index) const;
     void SetSecondaryFourMomentum(std::size_t index, siren::math::FourMomentum const & momentum);
 
     void Finalize(InteractionRecord & record) const;
@@ -341,8 +341,8 @@ public:
     void SetSecondaryFourMomentum(std::size_t index, siren::math::FourMomentum const & momentum);
     // The same particles on their mass shell, which a boost needs: the
     // three-momentum of the record with the energy set by the recorded mass.
-    siren::math::FourMomentum OnShellPrimary() const;
-    siren::math::FourMomentum OnShellSecondary(std::size_t index) const;
+    siren::math::FourMomentum OnShellPrimaryFourMomentum() const;
+    siren::math::FourMomentum OnShellSecondaryFourMomentum(std::size_t index) const;
 
     // Returns true if the secondary types, masses and momenta each have
     // `count` entries. RequireSecondaries throws std::runtime_error otherwise,

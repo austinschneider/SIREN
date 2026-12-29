@@ -61,9 +61,9 @@ sampler. The script generates the decays and weights them.
   `record.set_secondary_four_momentum(i, momentum)`. You read the parent with
   the same names as in `differential_width`. The samples must follow
   `differential_width`. The measure does not sample anything by itself.
-- In both methods, `record.on_shell_primary()` and
-  `record.on_shell_secondary(i)` return the parent and a daughter as
-  four-momenta that can be boosted.
+- In both methods, `record.get_primary_four_momentum(on_shell=True)` and
+  `record.get_secondary_four_momentum(i, on_shell=True)` return the parent
+  and a daughter as four-momenta that can be boosted.
 
 A two-body decay that is isotropic in the rest frame can use the built-in
 sampler:

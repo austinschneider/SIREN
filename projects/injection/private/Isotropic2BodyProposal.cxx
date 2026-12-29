@@ -55,7 +55,7 @@ void Isotropic2BodyProposal::Sample(
     double u_cos = random->Uniform(0, 1);
     double u_phi = random->Uniform(0, 1);
     auto [first, second] = siren::math::IsotropicTwoBodyDecayMomenta(
-        record.OnShellPrimary(), m_A, m_B, u_cos, u_phi);
+        record.OnShellPrimaryFourMomentum(), m_A, m_B, u_cos, u_phi);
     record.SetSecondaryFourMomentum(0, first);
     record.SetSecondaryFourMomentum(1, second);
 }

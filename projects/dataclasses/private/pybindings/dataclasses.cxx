@@ -28,6 +28,18 @@ std::size_t SecondaryMomentumIndex(pybind11::handle index) {
     return static_cast<std::size_t>(value);
 }
 
+// The two record classes have the same four-momentum methods.
+char const * const PrimaryFourMomentumDoc =
+    "The four-momentum of the primary.\n\n"
+    "By default the four components as stored, which cannot be boosted.\n"
+    "With on_shell=True the primary on its mass shell, which a boost needs:\n"
+    "its three-momentum with the energy set by primary_mass.";
+char const * const SecondaryFourMomentumDoc =
+    "The four-momentum of secondary `index`.\n\n"
+    "By default the four components as stored, which cannot be boosted.\n"
+    "With on_shell=True the secondary on its mass shell, which a boost needs:\n"
+    "its three-momentum with the energy set by its mass.";
+
 // Returns one value of each secondary, as the lists of InteractionRecord do.
 template<typename Value, typename Getter>
 std::vector<Value> SecondaryValues(
@@ -218,18 +230,18 @@ PYBIND11_MODULE(dataclasses, m) {
         // records. The primary is read only here.
         .def_property_readonly("primary_initial_time",
             [](CrossSectionDistributionRecord const & cdr) { return cdr.record.primary_initial_time; })
-        .def("get_primary_four_momentum", &CrossSectionDistributionRecord::PrimaryFourMomentum)
-        .def("get_secondary_four_momentum", [](CrossSectionDistributionRecord const & cdr, py::handle index) {
-            return cdr.SecondaryFourMomentum(SecondaryMomentumIndex(index));
-        }, py::arg("index"))
+        .def("get_primary_four_momentum", [](CrossSectionDistributionRecord const & cdr, bool on_shell) {
+            return on_shell ? cdr.OnShellPrimaryFourMomentum() : cdr.PrimaryFourMomentum();
+        }, py::kw_only(), py::arg("on_shell") = false, PrimaryFourMomentumDoc)
+        .def("get_secondary_four_momentum", [](CrossSectionDistributionRecord const & cdr, py::handle index,
+                                               bool on_shell) {
+            std::size_t const i = SecondaryMomentumIndex(index);
+            return on_shell ? cdr.OnShellSecondaryFourMomentum(i) : cdr.SecondaryFourMomentum(i);
+        }, py::arg("index"), py::kw_only(), py::arg("on_shell") = false, SecondaryFourMomentumDoc)
         .def("set_secondary_four_momentum", [](CrossSectionDistributionRecord & cdr, py::handle index,
                                                siren::math::FourMomentum const & momentum) {
             cdr.SetSecondaryFourMomentum(SecondaryMomentumIndex(index), momentum);
         }, py::arg("index"), py::arg("four_momentum"))
-        .def("on_shell_primary", &CrossSectionDistributionRecord::OnShellPrimary)
-        .def("on_shell_secondary", [](CrossSectionDistributionRecord const & cdr, py::handle index) {
-            return cdr.OnShellSecondary(SecondaryMomentumIndex(index));
-        }, py::arg("index"))
         .def_property_readonly("secondary_ids", [](CrossSectionDistributionRecord const & cdr) {
             return SecondaryValues<ParticleID>(cdr, &SecondaryParticleRecord::GetID);
         })
@@ -297,26 +309,22 @@ PYBIND11_MODULE(dataclasses, m) {
         .def_readwrite("primary_initial_position",&InteractionRecord::primary_initial_position)
         .def_readwrite("primary_initial_time",&InteractionRecord::primary_initial_time)
         .def_readwrite("primary_mass",&InteractionRecord::primary_mass)
-        .def("get_primary_four_momentum", &InteractionRecord::PrimaryFourMomentum)
+        .def("get_primary_four_momentum", [](InteractionRecord const & record, bool on_shell) {
+            return on_shell ? record.OnShellPrimaryFourMomentum() : record.PrimaryFourMomentum();
+        }, py::kw_only(), py::arg("on_shell") = false, PrimaryFourMomentumDoc)
         .def("set_primary_four_momentum",
             [](InteractionRecord & record, siren::math::FourMomentum const & momentum) {
                 record.primary_momentum = momentum.Components();
             }, py::arg("four_momentum"))
-        .def("get_secondary_four_momentum", [](InteractionRecord const & record, py::handle index) {
-            return record.SecondaryFourMomentum(SecondaryMomentumIndex(index));
-        }, py::arg("index"))
+        .def("get_secondary_four_momentum", [](InteractionRecord const & record, py::handle index,
+                                               bool on_shell) {
+            std::size_t const i = SecondaryMomentumIndex(index);
+            return on_shell ? record.OnShellSecondaryFourMomentum(i) : record.SecondaryFourMomentum(i);
+        }, py::arg("index"), py::kw_only(), py::arg("on_shell") = false, SecondaryFourMomentumDoc)
         .def("set_secondary_four_momentum", [](InteractionRecord & record, py::handle index,
                                                siren::math::FourMomentum const & momentum) {
             record.SetSecondaryFourMomentum(SecondaryMomentumIndex(index), momentum);
         }, py::arg("index"), py::arg("four_momentum"))
-        .def("on_shell_primary", &InteractionRecord::OnShellPrimary,
-            "The primary on its mass shell, which a boost needs: its three-momentum\n"
-            "with the energy set by primary_mass.")
-        .def("on_shell_secondary", [](InteractionRecord const & record, py::handle index) {
-            return record.OnShellSecondary(SecondaryMomentumIndex(index));
-        }, py::arg("index"),
-            "Secondary `index` on its mass shell: its three-momentum with the energy\n"
-            "set by its entry of secondary_masses.")
         .def_readwrite("primary_momentum",&InteractionRecord::primary_momentum)
         .def_readwrite("primary_helicity",&InteractionRecord::primary_helicity)
         .def_readwrite("target_id",&InteractionRecord::target_id)

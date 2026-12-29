@@ -181,23 +181,29 @@ def test_a_record_gives_its_particles_on_their_mass_shell():
     r.primary_momentum = [7.0, 0.0, 0.0, 4.0]    # the stored energy is not 5
     r.secondary_masses = [0.0, 1.0]
     r.secondary_momenta = [[2.0, 0.0, 0.0, 2.0], [9.0, 0.0, 2.0, 0.0]]
-    primary = r.on_shell_primary()
+    primary = r.get_primary_four_momentum(on_shell=True)
     assert primary.has_known_mass()
     assert (primary.mass(), primary.energy()) == (3.0, 5.0)
-    assert r.on_shell_secondary(1).energy() == math.sqrt(5.0)
+    assert r.get_secondary_four_momentum(1, on_shell=True).energy() == math.sqrt(5.0)
     # The photon along the flight of the primary, seen from its rest frame.
-    assert r.on_shell_secondary(0).boost_to_rest(primary).energy() == pytest.approx(2.0 / 3.0)
+    assert r.get_secondary_four_momentum(0, on_shell=True).boost_to_rest(primary).energy() == pytest.approx(2.0 / 3.0)
     assert r.primary_momentum[0] == 7.0 and r.secondary_momenta[1][0] == 9.0
     for index in (-1, 2):
         with pytest.raises(IndexError):
-            r.on_shell_secondary(index)
+            r.get_secondary_four_momentum(index, on_shell=True)
+    # The default is the four components as stored. on_shell is given by name.
+    assert r.get_primary_four_momentum().components() == [7.0, 0.0, 0.0, 4.0]
+    assert not r.get_primary_four_momentum().has_known_mass()
+    assert r.get_secondary_four_momentum(1, on_shell=False).energy() == 9.0
+    with pytest.raises(TypeError):
+        r.get_secondary_four_momentum(1, True)
 
     # The record that a model samples into has the same two methods.
     r.signature.secondary_types = [dc.ParticleType.Gamma, dc.ParticleType.NuLight]
     sampling = dc.CrossSectionDistributionRecord(r)
-    assert sampling.on_shell_primary().components() == primary.components()
+    assert sampling.get_primary_four_momentum(on_shell=True).components() == primary.components()
     sampling.set_secondary_four_momentum(0, P4.from_mass(0.0, Vector3D(0.0, 0.0, 2.0)))
-    assert sampling.on_shell_secondary(0).components() == [2.0, 0.0, 0.0, 2.0]
+    assert sampling.get_secondary_four_momentum(0, on_shell=True).components() == [2.0, 0.0, 0.0, 2.0]
 
 
 def test_the_sampling_record_reads_and_writes_like_the_interaction_record():

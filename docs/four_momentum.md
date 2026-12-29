@@ -31,8 +31,9 @@ is the reason a boost requires the first kind.
 `SecondaryFourMomentum(i)`, and stores one with
 `SetSecondaryFourMomentum(i, momentum)`. The values it returns are of the
 second kind, because they are the four components as stored. For a boost, use
-`OnShellPrimary()` and `OnShellSecondary(i)`: they return the first kind, the
-three-momentum of the record with the energy set by the recorded mass.
+`OnShellPrimaryFourMomentum()` and `OnShellSecondaryFourMomentum(i)`: they
+return the first kind, the three-momentum of the record with the energy set
+by the recorded mass.
 
 The example places the first daughter of a two-body decay. `rest_momentum` is
 the three-momentum of the daughter in the rest frame of the parent, a
@@ -44,7 +45,7 @@ the three-momentum of the daughter in the rest frame of the parent, a
 using siren::math::FourMomentum;
 
 // The parent on its mass shell.
-FourMomentum parent = record.OnShellPrimary();
+FourMomentum parent = record.OnShellPrimaryFourMomentum();
 
 // The daughter in the parent rest frame, then in the laboratory frame.
 FourMomentum daughter = FourMomentum::FromMass(daughter_mass, rest_momentum);
@@ -73,10 +74,11 @@ The same class is `siren.math.FourMomentum`, with the methods `from_mass`,
 components.
 
 A record returns its four-momenta with `get_primary_four_momentum()` and
-`get_secondary_four_momentum(i)`, as stored, and with `on_shell_primary()` and
-`on_shell_secondary(i)` on the mass shell, for a boost. It stores them with
-`set_primary_four_momentum(p)` and `set_secondary_four_momentum(i, p)`, which
-do not change a mass stored in the record.
+`get_secondary_four_momentum(i)`, as stored. With `on_shell=True` the two
+methods return the particle on its mass shell, for a boost. The record stores
+a four-momentum with `set_primary_four_momentum(p)` and
+`set_secondary_four_momentum(i, p)`, which do not change a mass stored in the
+record.
 
 The record that a model receives in `sample` has the same methods and the
 same names for its values. Two points differ:
@@ -92,7 +94,7 @@ mass.
 ```python
 from siren.math import FourMomentum, Vector3D
 
-parent = record.on_shell_primary()
+parent = record.get_primary_four_momentum(on_shell=True)
 daughter = FourMomentum.from_mass(0.0, Vector3D(0, 0, 0.5))
 record.set_secondary_four_momentum(0, daughter.boost_to_lab(parent))
 ```
