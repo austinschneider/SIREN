@@ -142,7 +142,7 @@ Unit Unit::operator/(Unit const & divisor) const {
     return *this * inverse;
 }
 
-bool Unit::operator==(Unit const & unit) const {
+bool Unit::SameDimension(Unit const & unit) const {
     return length == unit.length && energy == unit.energy
         && solid_angle == unit.solid_angle && other == unit.other;
 }
@@ -155,14 +155,14 @@ Unit RequireUnit(std::string const & text, std::string const & required, std::st
     Unit const unit = Unit::Parse(text);
     Unit const wanted = Unit::Parse(required);
     // Sizes are products of powers of ten, so rounding stays far below this.
-    bool const same_powers = unit == wanted;
-    if(same_powers && std::abs(unit.size / wanted.size - 1.0) < 1e-9)
+    bool const same_dimension = unit.SameDimension(wanted);
+    if(same_dimension && std::abs(unit.size / wanted.size - 1.0) < 1e-9)
         return unit;
     std::ostringstream message;
     message << what << ": the unit \"" << text << "\" is not the unit SIREN works in."
             << " Give the value in " << required << " and state that unit.";
     // The factor is known only between two units of the same quantity.
-    if(same_powers)
+    if(same_dimension)
         message << " 1 " << text << " = " << unit.size / wanted.size << " " << required << ".";
     message << " [siren-docs: errors#configuration]";
     throw ConfigurationError(message.str());

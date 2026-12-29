@@ -558,14 +558,14 @@ WeightUnit Weighter::GetWeightUnit() const {
     for(std::size_t idx = 0; idx < primary_process_weighters.size(); ++idx) {
         auto const & primary = *primary_process_weighters[idx];
         add_unstated(primary.UnstatedUnits());
-        if(primary.VertexUnit() != first)
+        if(!primary.VertexUnit().SameDimension(first))
             siren::utilities::AppendUnique(result.notes, "injector " + std::to_string(idx) + " gives the weight the unit "
                      + primary.VertexUnit().Text() + ", injector 0 the unit " + first.Text());
         for(auto const & [type, secondary] : secondary_process_weighter_maps[idx]) {
             std::ostringstream particle;
             particle << type;
             add_unstated(secondary->UnstatedUnits());
-            if(secondary->VertexUnit() != Unit())
+            if(!secondary->VertexUnit().SameDimension(Unit()))
                 siren::utilities::AppendUnique(result.notes, "each vertex of " + particle.str() + " multiplies the weight by a factor"
                          " with the unit " + secondary->VertexUnit().Text());
         }

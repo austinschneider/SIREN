@@ -36,9 +36,9 @@ struct Unit {
 
     Unit operator*(Unit const & factor) const;
     Unit operator/(Unit const & divisor) const;
-    // Compares the powers, not the size.
-    bool operator==(Unit const & unit) const;
-    bool operator!=(Unit const & unit) const { return !(*this == unit); }
+    // True if both units have the same powers of m, GeV, sr and of every
+    // other name. The size is not compared: cm^-2 has the dimension of m^-2.
+    bool SameDimension(Unit const & unit) const;
 };
 
 // Reads the unit stated for `what`. Throws ConfigurationError, with the unit
