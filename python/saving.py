@@ -182,7 +182,7 @@ def _run_record(where, engine):
         "plan": ({"events": plan.events, "max_attempts": plan.max_attempts}
                  if plan.CountsEvents() else {"attempts": plan.attempts}),
         "progress": {"attempts": progress.attempts, "events": progress.events,
-                     "finished": progress.finished},
+                     "finished": engine.Finished()},
         "total_attempts": total,
     }
 

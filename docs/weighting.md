@@ -145,7 +145,7 @@ Give it when the injector is made, as `attempts=n` or as `events=n`.
 | `attempts=n` | exactly `n` attempts | `n`, known from the start |
 | `events=n, max_attempts=m` | attempts until `n` events exist, at most `m` (default `1000 n`) | the attempts made, known when the run is complete |
 
-`injector.total_attempts` is `N`, and `injector.progress.finished` states
+`injector.total_attempts` is `N`, and `injector.finished` states
 whether the run is complete. The C++ injector, `injector.engine`, gives the
 same numbers as `TotalAttempts()` and `Finished()`.
 

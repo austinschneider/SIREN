@@ -363,19 +363,16 @@ PYBIND11_MODULE(injection,m) {
   implicitly_convertible<unsigned int, RunPlan>();
 
   class_<RunProgress>(m, "RunProgress",
-      "What the present run has made: attempts = events + failures.\n"
-      "finished is true once the run has reached its plan.")
+      "What the present run has made: attempts = events + failures.")
     .def(init<>())
     .def_readonly("attempts", &RunProgress::attempts)
     .def_readonly("events", &RunProgress::events)
     .def_readonly("failures", &RunProgress::failures)
-    .def_readonly("finished", &RunProgress::finished)
     .def("__eq__", &RunProgress::operator==, pybind11::is_operator())
     .def("__repr__", [](RunProgress const & progress) {
         return "RunProgress(attempts=" + std::to_string(progress.attempts)
             + ", events=" + std::to_string(progress.events)
-            + ", failures=" + std::to_string(progress.failures)
-            + ", finished=" + (progress.finished ? "True" : "False") + ")";
+            + ", failures=" + std::to_string(progress.failures) + ")";
     });
 
   class_<Injector, std::shared_ptr<Injector>>(m, "Injector")

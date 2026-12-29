@@ -19,7 +19,7 @@ from test_weighter_inheritance import _injector
 def test_a_run_in_two_loops_weights_as_a_run_in_one():
     split, single = _working_injector(events=10), _working_injector(events=10)
     a = list(itertools.islice(split.generate(on_shortfall="raise"), 5))
-    assert not split.progress.finished
+    assert not split.finished
     a += list(split.generate(on_shortfall="raise"))
     b = list(single.generate(on_shortfall="raise"))
     assert split.progress == single.progress
@@ -40,7 +40,7 @@ def test_plan_and_progress_survive_a_round_trip(round_trip, tmp_path):
     assert (generator.plan.attempts, generator.plan.events) == (None, 5)
     assert (generator.progress.attempts, generator.progress.events) == (attempts, 2)
     assert len(list(generator.generate(on_shortfall="raise"))) == 3
-    assert generator.progress.finished
+    assert generator.finished
 
 
 def test_default_limit_of_attempts_fits_the_attempt_counter():

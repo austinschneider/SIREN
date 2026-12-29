@@ -173,8 +173,9 @@ class Injector:
     The configuration is read and checked when the injector is made; a later
     change to a Vertex does not change the injector. ``generate()`` gives
     the events of the run. ``plan`` and ``progress`` are the request and the
-    state of the run, ``reset`` starts a new run, ``report()`` lists the
-    failures by cause, and ``engine`` is the C++ injector.
+    state of the run, and ``finished`` says whether the run is complete.
+    ``reset`` starts a new run, ``report()`` lists the failures by cause, and
+    ``engine`` is the C++ injector.
     """
 
     def __init__(self, number_of_events=None, detector_model=None, seed=None,
@@ -364,10 +365,14 @@ class Injector:
         """What the present run has made so far.
 
         A read-only ``siren.injection.RunProgress`` with ``attempts``,
-        ``events`` and ``failures``. ``finished`` is true once the run has
-        reached its plan.
+        ``events`` and ``failures``.
         """
         return self.__injector.Progress()
+
+    @property
+    def finished(self):
+        """True once the present run has reached its plan."""
+        return self.__injector.Finished()
 
     @property
     def total_attempts(self):

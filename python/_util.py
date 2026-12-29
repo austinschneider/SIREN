@@ -928,7 +928,7 @@ def GenerateEvents(injector, N=None):
     gen_times = []
     prev_time = time.time()
     events = []
-    while not injector.progress.finished and (N is None or count < N):
+    while not injector.finished and (N is None or count < N):
         print("Injecting Event %d  " % count, end="\r")
         event = injector.generate_event()
         events.append(event)

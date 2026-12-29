@@ -136,7 +136,7 @@ def test_generate_makes_no_attempt_until_a_loop_asks():
     assert inj.progress.events == 1
     rest = list(inj.generate())
     assert len(rest) == 3
-    assert inj.progress.finished
+    assert inj.finished
 
 
 # ------------------------------------------------------------------ #
@@ -150,7 +150,7 @@ def test_on_shortfall_raise():
         list(inj.generate(on_shortfall="raise"))
     assert exc.value.report is not None
     assert exc.value.report.events == 0
-    assert inj.progress.finished
+    assert inj.finished
 
 
 def test_on_shortfall_warn():
@@ -173,16 +173,16 @@ def test_a_partial_shortfall_warns_after_the_last_event():
         assert list(loop) == []
     assert len(events) == 2
     assert record[0].message.report.events == 2
-    assert (inj.progress.attempts, inj.progress.events, inj.progress.finished) == (4, 2, True)
+    assert (inj.progress.attempts, inj.progress.events, inj.finished) == (4, 2, True)
 
 
 def test_a_loop_that_stops_early_continues_with_a_second_call():
     inj = _working_injector(events=5)
     first = list(itertools.islice(inj.generate(), 2))
-    assert inj.progress.events == 2 and not inj.progress.finished
+    assert inj.progress.events == 2 and not inj.finished
     rest = list(inj.generate())
     assert len(first) + len(rest) == 5
-    assert inj.progress.finished
+    assert inj.finished
 
 
 def test_on_shortfall_ignore():
@@ -215,7 +215,7 @@ def test_reset_starts_a_new_run_with_a_new_plan():
         inj.reset()
     with pytest.warns(RuntimeWarning, match="neither saved nor weighted"):
         inj.reset(events=3)
-    assert (inj.progress.attempts, inj.progress.events, inj.progress.finished) == (0, 0, False)
+    assert (inj.progress.attempts, inj.progress.events, inj.finished) == (0, 0, False)
     assert inj.plan.events == 3
     second = list(inj.generate(on_shortfall="raise"))
     assert len(second) == 3
@@ -593,13 +593,13 @@ def test_plan_of_attempts_makes_exactly_that_many_attempts():
 
     inj = build(attempts=7)
     assert list(inj.generate()) == []
-    assert (inj.progress.attempts, inj.progress.events, inj.progress.finished) == (7, 0, True)
+    assert (inj.progress.attempts, inj.progress.events, inj.finished) == (7, 0, True)
     assert inj.progress.failures == 7
     assert (inj.plan.attempts, inj.plan.events, inj.plan.max_attempts) == (7, None, None)
     # The plan and the progress are the objects of the C++ injector.
     assert inj.plan == injection.RunPlan.Attempts(7)
     assert inj.progress == inj.engine.Progress()
-    assert repr(inj.progress) == "RunProgress(attempts=7, events=0, failures=7, finished=True)"
+    assert repr(inj.progress) == "RunProgress(attempts=7, events=0, failures=7)"
     assert inj.total_attempts == 7
     with pytest.raises(RuntimeError, match="the run is complete"):
         inj.generate_event()
