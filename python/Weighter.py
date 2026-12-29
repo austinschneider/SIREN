@@ -294,11 +294,13 @@ class Weighter:
         self.__event_factor = factor    # as given; a list is kept as a tuple
         self.__event_factors = factors  # always a tuple
 
-    # The configuration, as given or as read from the injectors. Read only.
+    # The configuration, as given or as read from the injectors. These return
+    # tuples and a read-only dictionary; the older names further down return
+    # new lists and dictionaries. Neither changes the weighter.
     @property
     def injectors(self):
-        """The injectors, as a new list. A pickle of an earlier version has none."""
-        return list(self.__injectors or ())
+        """The injectors, as a tuple. A pickle of an earlier version has none."""
+        return tuple(self.__injectors or ())
 
     @property
     def detector(self):

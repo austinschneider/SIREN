@@ -108,9 +108,9 @@ def test_keyword_and_cpp_injectors_give_their_generating_models(raw):
 
 def test_injectors_are_one_injector_or_one_list():
     inj = _injector(chain=False)
-    assert injection.Weighter(inj).injectors == [inj]
-    assert injection.Weighter([inj]).injectors == [inj]
-    assert injection.Weighter(injectors=[inj]).injectors == [inj]
+    assert injection.Weighter(inj).injectors == (inj,)
+    assert injection.Weighter([inj]).injectors == (inj,)
+    assert injection.Weighter(injectors=[inj]).injectors == (inj,)
     with pytest.raises(TypeError):
         injection.Weighter(inj, inj)
 
@@ -202,15 +202,20 @@ def test_a_particle_is_named_once_in_a_dictionary_of_the_physical_side():
                            secondary_interactions={"NuMu": [_OtherCrossSection()]})
 
 
-def test_the_configuration_that_a_weighter_shows_is_a_copy():
+def test_the_configuration_that_a_weighter_shows_cannot_be_changed_through_it():
     inj = _injector()
     w = injection.Weighter(inj, physical_distributions=[d.NormalizationConstant(0.2)])
-    w.injectors.clear()
+    # The names of the constructor give tuples and a read-only dictionary.
+    assert w.injectors == (inj,)
+    assert isinstance(w.physical_distributions, tuple) and len(w.physical_distributions) == 1
+    assert isinstance(w.physical_interactions[PT.NuMu], tuple)
+    with pytest.raises(TypeError):
+        w.physical_interactions[PT.NuMu] = ()
+    # The older names give new lists and dictionaries.
     w.primary_interactions.clear()
     w.primary_physical_distributions.clear()
     w.secondary_interactions.clear()
     w.secondary_physical_distributions[PT.NuMu] = [d.NormalizationConstant(2.0)]
-    assert w.injectors == [inj]
     assert len(w.primary_interactions) == 1
     assert len(w.primary_physical_distributions) == 1
     assert list(w.secondary_interactions) == [PT.NuMu]
