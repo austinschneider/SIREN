@@ -411,7 +411,8 @@ EventWeightBreakdown Weighter::PoolEventWeight(
             zero_weight = true;
             continue;
         }
-        inv_weight += attempts * generation / physical;
+        // The ratio first: attempts * generation can overflow where it does not.
+        inv_weight += attempts * (generation / physical);
         if(!std::isfinite(inv_weight)) {
             if(std::isinf(inv_weight) && physical > 0.0 && generation > 0.0
                && std::isfinite(generation) && attempts > 0.0) {

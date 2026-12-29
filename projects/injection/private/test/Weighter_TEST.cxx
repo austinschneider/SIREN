@@ -276,6 +276,12 @@ TEST(WeighterGuards, FinitePositiveProbabilitiesGiveExpectedWeight) {
     EXPECT_DOUBLE_EQ(fixture.weighter->EventWeight(fixture.tree), 2.0 / 25.0);
 }
 
+// The densities are near the largest double, and their ratio is 1.
+TEST(WeighterGuards, LargeDensitiesWithAFiniteRatioGiveTheirWeight) {
+    auto fixture = BuildWeighterGuardFixture(2, 1e308, 1e308);
+    EXPECT_DOUBLE_EQ(fixture.weighter->EventWeight(fixture.tree), 0.5);
+}
+
 // Positive finite factors whose inverse weight overflows give a weight of zero.
 TEST(WeighterGuards, InverseWeightOverflowOfPositiveFactorsGivesZero) {
     auto fixture = BuildWeighterGuardFixture(1, 1e-308, 1e100);
