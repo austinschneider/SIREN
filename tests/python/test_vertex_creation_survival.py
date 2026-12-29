@@ -9,15 +9,21 @@ from siren import distributions as dist, injection as inj
 from test_creation_survival import make_injector_and_weighter
 
 
-def vertex_injector(tmp_path, *, volume=False, selected=True):
+def vertex_injector(tmp_path, *, volume=False, selected=True, weighting=None, distributions=None):
+    """An injector whose primary reads its origin from a file.
+
+    `distributions(given)` returns the distributions of the Vertex from those
+    of the file source; without it the Vertex has the given ones.
+    """
     raw, _ = make_injector_and_weighter(tmp_path, 5.0, True, branch=0.2, selected=selected, volume=volume)
     process = raw.GetPrimaryProcess()
+    given = list(process.distributions)
     vertex = siren.Vertex(
         process.primary_type,
         list(process.interactions.GetDecays()),
         generated_decays=process.GetGeneratedSignatures(),
-        distributions=list(process.distributions),
-        weighting=siren.PropagatedFromCreation(),
+        distributions=distributions(given) if distributions else given,
+        weighting=weighting or siren.PropagatedFromCreation(),
     )
     return inj.Injector(
         events=8, detector=raw.GetDetectorModel(), primary=vertex, seed=31
@@ -94,21 +100,18 @@ def test_each_position_sampler_states_whether_it_sets_the_creation_point():
 
 def test_a_second_origin_is_refused_without_creation_survival(tmp_path):
     # The volume sampler would replace the origin of the file in every mode.
-    generator = vertex_injector(tmp_path, volume=True)
-    generator.primary.weighting = siren.Propagated()
     with pytest.raises(siren.errors.ConfigurationError, match="InitialPosition.*already been set"):
-        generator.engine
+        vertex_injector(tmp_path, volume=True, weighting=siren.Propagated())
 
 
 def test_point_source_is_accepted(tmp_path):
     # The point source records its source as the creation point.
-    generator = vertex_injector(tmp_path)
-    generator.primary.distributions = [
+    generator = vertex_injector(tmp_path, distributions=lambda given: [
         dist.PrimaryMass(1.0),
         dist.Monoenergetic(math.sqrt(10)),
         dist.FixedDirection([0, 0, 1]),
         dist.PointSourcePositionDistribution([0, 0, -1e9], 1e10),
-    ]
+    ])
     assert generator.engine.GetPrimaryProcess().weighting_mode.survival_from_creation
 
 
@@ -136,23 +139,24 @@ def test_creation_survival_uses_the_recorded_origin_before_vertex(tmp_path, sour
         def Sample(self, random, model, interactions, record):
             record.initial_position = [0., 0., 9.]
 
-    generator = vertex_injector(tmp_path)
-    bounded = generator.primary.distributions[-1]
     direction = dist.FixedDirection([0., 0., 1.])
     path = tmp_path / "origin.csv"
     path.write_text("x0,y0,z0\n0,0,0\n")
     origin = (ClippedOrigin() if source_kind == "custom"
               else dist.PrimaryExternalDistribution(str(path)))
-    positions = [bounded, origin] if source_kind == "late_csv" else [origin, bounded]
-    generator.primary.distributions = [
-        dist.PrimaryMass(1.), dist.Monoenergetic(math.sqrt(10.)), direction, *positions
-    ]
+
+    def distributions(given):
+        bounded = given[-1]
+        positions = [bounded, origin] if source_kind == "late_csv" else [origin, bounded]
+        return [dist.PrimaryMass(1.), dist.Monoenergetic(math.sqrt(10.)), direction, *positions]
+
     if source_kind == "late_csv":
         with pytest.raises(siren.errors.ConfigurationError,
                            match="requires variables.*InitialPosition"):
-            generator.engine
+            vertex_injector(tmp_path, distributions=distributions)
     else:
         # The bounded sampler keeps the origin of the CSV or of the custom sampler.
+        generator = vertex_injector(tmp_path, distributions=distributions)
         row = list(generator.generate(on_failure="raise"))[0].tree[0].record
         expected = [0., 0., 9.] if source_kind == "custom" else [0., 0., 0.]
         assert row.primary_initial_position == expected

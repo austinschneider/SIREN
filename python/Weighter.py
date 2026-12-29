@@ -255,8 +255,8 @@ class Weighter:
         self.__secondary_interactions = secondary_models
         self.__secondary_physical_distributions = _by_particle_type(
             secondary_physical_distributions or {}, "secondary_physical_distributions")
-        self.__weighter = None  # the C++ weighter, built at the first use
         self.event_factor = event_factor
+        self.__weighter = self._build()
 
     def __setattr__(self, name, value):
         # A name that the class does not have would be stored and never read.
@@ -525,13 +525,11 @@ class Weighter:
 
     @property
     def engine(self) -> _Weighter:
-        """The raw C++ weighter, excluding the Python ``event_factor``."""
-        if self.__weighter is None:
-            self._build()
+        """The C++ weighter, which does not apply the Python ``event_factor``."""
         return self.__weighter
 
     def _build(self):
-        """Check the configuration and construct the C++ weighter."""
+        """Check the configuration and return the C++ weighter. Called by the constructor."""
         engines = [injector.engine if isinstance(injector, _PyInjector) else injector
                    for injector in self.__injectors]
 
@@ -563,7 +561,7 @@ class Weighter:
             process.distributions = distributions
             return process
 
-        self.__weighter = _Weighter(
+        weighter = _Weighter(
             engines, self.__detector_model,
             physical_process(self.__primary_type, self.__primary_interactions,
                              self.__primary_physical_distributions),
@@ -572,7 +570,7 @@ class Weighter:
              for ptype, models in self.__secondary_interactions.items()])
 
         # 4. Warn about values without a stated unit.
-        unit = self.__weighter.GetWeightUnit()
+        unit = weighter.GetWeightUnit()
         if unit.unstated:
             warnings.warn(
                 "No unit is stated for: {}. The unit of the weights without these "
@@ -583,3 +581,4 @@ class Weighter:
             warnings.warn(
                 "The unit of the weights is not the same for every event: {}.".format(note),
                 _errors.UnstatedUnitWarning, stacklevel=3)
+        return weighter

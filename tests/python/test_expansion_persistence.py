@@ -21,7 +21,6 @@ def test_none_resets_built_injector_to_primary_only():
 
 def test_expansion_rules_discard_previous_callback_and_injector_tracks_clear():
     inj = _chain_injector()
-    inj._build()
     calls = []
     inj.engine.SetStoppingCondition(lambda *args: calls.append(args) or False)
     inj.engine.SetSecondaryExpansion(_rules())
@@ -38,12 +37,10 @@ def test_expansion_rules_discard_previous_callback_and_injector_tracks_clear():
 @pytest.mark.parametrize("archived_rules", [False, True])
 def test_raw_v2_load_replaces_control_policy(tmp_path, archived_rules):
     saved = _chain_injector()
-    saved._build()
     saved.engine.SetSecondaryExpansion(_rules() if archived_rules else None)
     path = str(tmp_path / "policy")
     saved.engine.SaveInjector(path)
     inj = _chain_injector()
-    inj._build()
     calls = []
     inj.engine.SetStoppingCondition(lambda *args: calls.append(args) or False)
     inj.engine.LoadInjector(path)
@@ -55,7 +52,6 @@ def test_raw_v2_load_replaces_control_policy(tmp_path, archived_rules):
 
 def test_callback_set_on_the_cpp_injector_is_visible_and_blocks_the_pickle():
     inj = _chain_injector()
-    inj._build()
     inj.engine.SetSecondaryExpansion(_rules())
     inj.engine.SetStoppingCondition(_depth_ge_1)
     assert not isinstance(inj.stopping_condition, siren.injection.SecondaryExpansion)

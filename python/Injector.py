@@ -89,6 +89,65 @@ def _copy_state(source):
     return result
 
 
+def _build_engine(plan, detector, primary, secondaries, seed, stopping_condition):
+    """Check the configuration and construct the C++ injector.
+
+    Returns the C++ injector, its seed, and what ends daughters: the
+    stopping_condition function, the compiled expand rules, or None.
+    """
+    vertices = [primary] + secondaries
+
+    # 1. A Python model that leaves a required method to the abstract C++
+    # base would abort inside C++ without a message. This check is first,
+    # because the next steps call the models.
+    for vertex in vertices:
+        _validation.audit_overrides(vertex.interactions)
+
+    # 2. Which daughters continue: a stopping_condition function decides
+    # alone. Without one, the expand rules of the Vertex objects do, and a
+    # Vertex without `expand` continues every daughter that has a Vertex.
+    secondary_types = [vertex._resolved_particle for vertex in secondaries]
+    for ptype in secondary_types:
+        if secondary_types.count(ptype) > 1:
+            raise ConfigurationError(
+                "two secondary vertices have the same particle type {!r}; "
+                "one vertex per secondary type is allowed".format(str(ptype)))
+    condition = stopping_condition
+    if condition is None:
+        specs = [vertex.as_vertex_spec(secondary_types) for vertex in vertices]
+        _expand.check_expansion(specs)
+        if any(spec.expand for spec in specs):
+            condition = _expand.compile_expansion(specs)
+    elif any(vertex.expand is not None for vertex in vertices):
+        raise ConfigurationError(
+            "give expand rules on the Vertex objects or a stopping_condition "
+            "function, not both")
+
+    # 3. One C++ process per Vertex, then the C++ injector.
+    primary_process = primary.compile(is_primary=True, detector=detector)
+    _validation.validate_injection_distributions(list(primary_process.distributions))
+    secondary_processes = [vertex.compile(is_primary=False, detector=detector)
+                           for vertex in secondaries]
+    if seed is None:
+        random = _utilities.SIREN_random()
+        seed = random.get_seed()
+    else:
+        random = _utilities.SIREN_random(seed)
+    engine = _Injector(plan, detector, primary_process, secondary_processes, random)
+    if condition is not None:
+        _set_stopping_condition(engine, condition)
+
+    # A stated unit that SIREN does not work in is refused by the C++ injector.
+    unstated = engine.UnstatedUnits()
+    if unstated:
+        # stacklevel 3 is the line that makes the Injector.
+        warnings.warn(
+            "No unit is stated for: {}. {}".format(
+                ", ".join(unstated), _errors.UnstatedUnitWarning.explanation),
+            _errors.UnstatedUnitWarning, stacklevel=3)
+    return engine, seed, condition
+
+
 class Injector:
     """Generates interaction trees from proposal distributions.
 
@@ -111,7 +170,8 @@ class Injector:
     ``secondary_*`` dictionaries and ``number_of_events``) are read as the
     Vertex objects they describe and give a DeprecationWarning.
 
-    The configuration is fixed when the injector is made. ``generate()`` gives
+    The configuration is read and checked when the injector is made; a later
+    change to a Vertex does not change the injector. ``generate()`` gives
     the events of the run. ``plan`` and ``progress`` are the request and the
     state of the run, ``reset`` starts a new run, ``report()`` lists the
     failures by cause, and ``engine`` is the C++ injector.
@@ -164,7 +224,7 @@ class Injector:
                     RuntimeWarning, stacklevel=2)
                 stopping_condition = _injection.SecondaryExpansion([])
 
-        # 2. The configuration. The C++ injector is built from it at the first use.
+        # 2. The C++ injector, built from the configuration.
         if primary is None:
             raise TypeError("the injector needs the primary: Injector(primary=Vertex(...), ...). "
                             "All arguments are given here, not set as attributes later; "
@@ -174,15 +234,12 @@ class Injector:
         if attempts is None and events is None:
             raise TypeError("the injector needs the plan of its run: "
                             "Injector(..., attempts=N) or Injector(..., events=N)")
-        self.__seed = seed
-        self.__plan = _run_plan(attempts, events, max_attempts)  # a C++ RunPlan
-        self.__detector_model = detector
         self.__primary_vertex = primary
         self.__secondary_vertices = list(secondaries)
-        # The function given here. After the build, what the C++ injector holds.
-        self.__stopping_condition = stopping_condition
-        self.__stopping_revision = None
-        self.__injector = None
+        self.__injector, self.__seed, self.__stopping_condition = _build_engine(
+            _run_plan(attempts, events, max_attempts), detector, primary,
+            self.__secondary_vertices, seed, stopping_condition)
+        self.__stopping_revision = self.__injector.GetStoppingConditionRevision()
 
     def __setattr__(self, name, value):
         # A name that the class does not have would be stored and never read.
@@ -193,73 +250,6 @@ class Injector:
                 "Injector has no attribute {!r}. Its configuration is given to the "
                 "constructor; reset() starts a run with a new plan.".format(name))
         super().__setattr__(name, value)
-
-    def _build(self):
-        """Check the configuration and construct the C++ injector.
-
-        The object changes only after the last check, so a failed build
-        leaves the injector unbuilt.
-        """
-        if self.__injector is not None:
-            return
-        primary = self.__primary_vertex
-        secondaries = self.__secondary_vertices
-        vertices = [primary] + secondaries
-        detector = self.__detector_model
-
-        # 1. A Python model that leaves a required method to the abstract C++
-        # base would abort inside C++ without a message. This check is first,
-        # because the next steps call the models.
-        for vertex in vertices:
-            _validation.audit_overrides(vertex.interactions)
-
-        # 2. Which daughters continue: a stopping_condition function decides
-        # alone. Without one, the expand rules of the Vertex objects do, and a
-        # Vertex without `expand` continues every daughter that has a Vertex.
-        secondary_types = [vertex._resolved_particle for vertex in secondaries]
-        for ptype in secondary_types:
-            if secondary_types.count(ptype) > 1:
-                raise ConfigurationError(
-                    "two secondary vertices have the same particle type {!r}; "
-                    "one vertex per secondary type is allowed".format(str(ptype)))
-        condition = self.__stopping_condition
-        if condition is None:
-            specs = [vertex.as_vertex_spec(secondary_types) for vertex in vertices]
-            _expand.check_expansion(specs)
-            if any(spec.expand for spec in specs):
-                condition = _expand.compile_expansion(specs)
-        elif any(vertex.expand is not None for vertex in vertices):
-            raise ConfigurationError(
-                "give expand rules on the Vertex objects or a stopping_condition "
-                "function, not both")
-
-        # 3. One C++ process per Vertex, then the C++ injector.
-        primary_process = primary.compile(is_primary=True, detector=detector)
-        _validation.validate_injection_distributions(list(primary_process.distributions))
-        secondary_processes = [vertex.compile(is_primary=False, detector=detector)
-                               for vertex in secondaries]
-        seed = self.__seed
-        if seed is None:
-            random = _utilities.SIREN_random()
-            seed = random.get_seed()
-        else:
-            random = _utilities.SIREN_random(seed)
-        engine = _Injector(self.__plan, detector, primary_process, secondary_processes, random)
-        if condition is not None:
-            _set_stopping_condition(engine, condition)
-
-        # A stated unit that SIREN does not work in is refused by the C++ injector.
-        unstated = engine.UnstatedUnits()
-        if unstated:
-            warnings.warn(
-                "No unit is stated for: {}. {}".format(
-                    ", ".join(unstated), _errors.UnstatedUnitWarning.explanation),
-                _errors.UnstatedUnitWarning)
-
-        self.__seed = seed
-        self.__stopping_condition = condition
-        self.__stopping_revision = engine.GetStoppingConditionRevision()
-        self.__injector = engine
 
     # ------------------------------------------------------------------ #
     #  Generation                                                          #
@@ -292,7 +282,7 @@ class Injector:
         if on_shortfall not in ("warn", "raise", "ignore"):
             raise ValueError("on_shortfall must be 'warn', 'raise' or 'ignore', got {!r}"
                              .format(on_shortfall))
-        if self.engine.Finished():
+        if self.__injector.Finished():
             warnings.warn("the run of this injector is complete, so generate() gives no "
                           "events; reset(attempts=N) or reset(events=N) starts a new run",
                           RuntimeWarning, stacklevel=2)
@@ -343,19 +333,13 @@ class Injector:
         # An invalid plan or seed raises here, before the present run ends.
         plan = _run_plan(attempts, events, max_attempts)
         random = _utilities.SIREN_random(seed) if seed is not None else None
-        if self.__injector is None:
-            self.__plan = plan
-        else:
-            self.__injector.Reset(plan)
-            if random is not None:
-                self.__injector.SetRandom(random)
-        if seed is not None:
+        self.__injector.Reset(plan)
+        if random is not None:
+            self.__injector.SetRandom(random)
             self.__seed = seed
 
     def report(self):
         """Return the failures of the present run by cause, as an InjectionReport."""
-        if self.__injector is None:
-            return InjectionReport(0, 0, [], None)
         progress = self.__injector.Progress()
         return InjectionReport.from_ledger(
             self.__injector.GetFailureLedger(),
@@ -374,7 +358,7 @@ class Injector:
         ``events`` is set and the other is None. ``max_attempts`` is the limit
         of attempts of a plan of events, else None.
         """
-        return self.__injector.Plan() if self.__injector is not None else self.__plan
+        return self.__injector.Plan()
 
     @property
     def progress(self):
@@ -384,8 +368,6 @@ class Injector:
         ``events`` and ``failures``. ``finished`` is true once the run has
         reached its plan.
         """
-        if self.__injector is None:
-            return _injection.RunProgress()
         return self.__injector.Progress()
 
     @property
@@ -396,7 +378,7 @@ class Injector:
         of events it is the attempts made, and it raises RuntimeError until the
         run is complete.
         """
-        return self.engine.TotalAttempts()
+        return self.__injector.TotalAttempts()
 
     # ------------------------------------------------------------------ #
     #  Introspection                                                       #
@@ -404,8 +386,7 @@ class Injector:
 
     @property
     def engine(self):
-        """The raw C++ injector, building it on first access."""
-        self._build()
+        """The C++ injector."""
         return self.__injector
 
     def _guard_serializable(self, keeps_stopping_function=False):
@@ -437,16 +418,14 @@ class Injector:
     # A copy draws its own run number. copy.copy shares the models; copy.deepcopy does not.
     def __copy__(self):
         result = _copy_state(self)
-        if self.__injector is not None:
-            result.__injector = copy.copy(self.__injector)
+        result.__injector = copy.copy(self.__injector)
         return result
 
     def __deepcopy__(self, memo):
-        # The models are copied through the C++ archive, so the injector is built first.
-        engine = self.engine
+        # The models are copied through the C++ archive.
         result = _copy_state(self)
         memo[id(self)] = result
-        result.__injector = copy.deepcopy(engine, memo)
+        result.__injector = copy.deepcopy(self.__injector, memo)
         result.__stopping_revision = result.__injector.GetStoppingConditionRevision()
         return result
 
@@ -455,7 +434,7 @@ class Injector:
     # ------------------------------------------------------------------ #
 
     def __getstate__(self):
-        engine = self.engine
+        engine = self.__injector
         self._guard_serializable(keeps_stopping_function=True)
         condition = self.stopping_condition
         if condition is not None and not isinstance(condition, _injection.SecondaryExpansion):
@@ -481,8 +460,6 @@ class Injector:
         self.__injector = _Injector.__new__(_Injector)
         self.__injector.__setstate__(injector_state)
         # A loaded injector has the C++ injector and no Vertex objects.
-        self.__plan = None
-        self.__detector_model = None
         self.__primary_vertex = None
         self.__secondary_vertices = []
         if condition is not None:
@@ -506,7 +483,7 @@ class Injector:
 
     @property
     def seed(self):
-        """The seed of the random numbers. None until the build draws one.
+        """The seed of the random numbers, drawn by the injector if none was given.
 
         ``reset(..., seed=S)`` starts a new run from another seed.
         """
@@ -515,9 +492,7 @@ class Injector:
     @property
     def detector(self):
         """The detector model."""
-        if self.__injector is not None:
-            return self.__injector.GetDetectorModel()
-        return self.__detector_model
+        return self.__injector.GetDetectorModel()
 
     @property
     def detector_model(self):
@@ -528,21 +503,19 @@ class Injector:
     def stopping_condition(self):
         """What ends daughters: the function, or the compiled expand rules.
 
-        None if no rule continues a daughter. Before the build it is the
-        function given to the constructor.
+        None if no rule continues a daughter.
         """
-        if self.__injector is not None:
-            # A condition set directly on the C++ injector is read back from it.
-            revision = self.__injector.GetStoppingConditionRevision()
-            if revision != self.__stopping_revision:
-                condition = self.__injector.GetSecondaryExpansion()
-                if condition is None and self.__injector.HasStoppingCondition():
-                    condition = self.__injector.GetStoppingCondition()
-                self.__stopping_condition = condition
-                self.__stopping_revision = revision
+        # A condition set directly on the C++ injector is read back from it.
+        revision = self.__injector.GetStoppingConditionRevision()
+        if revision != self.__stopping_revision:
+            condition = self.__injector.GetSecondaryExpansion()
+            if condition is None and self.__injector.HasStoppingCondition():
+                condition = self.__injector.GetStoppingCondition()
+            self.__stopping_condition = condition
+            self.__stopping_revision = revision
         return self.__stopping_condition
 
-    # The processes as the C++ injector holds them. Reading one builds the injector.
+    # The processes as the C++ injector holds them.
     @property
     def primary_type(self):
         """The particle type of the primary."""
@@ -589,8 +562,7 @@ class Injector:
         """Start a new run with the same plan: the older form of reset."""
         warnings.warn("reset_injected_events() is the older form of "
                       "reset(attempts=N) or reset(events=N)", DeprecationWarning, stacklevel=2)
-        if self.__injector is not None:
-            self.__injector.Reset(self.__injector.Plan())
+        self.__injector.Reset(self.__injector.Plan())
 
     def new_record(self):
         """Return an InteractionRecord with the primary type and nothing sampled yet."""
@@ -602,10 +574,8 @@ class Injector:
 
     @property
     def density_variables(self):
-        """The density variables of the primary process; None before the build."""
-        if self.__injector is not None:
-            return self.__injector.DensityVariables()
-        return None
+        """The density variables of the primary process."""
+        return self.__injector.DensityVariables()
 
 
 def _set_stopping_condition(engine, condition):

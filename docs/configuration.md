@@ -316,8 +316,8 @@ from a name or a PDG code.
 List the distributions in the order in which they should be sampled. A
 distribution must come after the quantities that it depends on. `ColumnDepth`
 depends on the mass, the energy and the direction, so it is last in the
-example. If the order is wrong, `generate()` raises a `ConfigurationError`
-that names the missing quantity.
+example. If the order is wrong, `siren.Injector(...)` raises a
+`ConfigurationError` that names the missing quantity.
 
 You may leave out `PrimaryMass`. SIREN then uses the mass that it knows for
 the particle type. For a particle that you added with
@@ -477,7 +477,7 @@ If the choice is more complex, you can pass a function
 for a daughter that should not be followed in that event. Use it in place of
 the `expand` rules: an injector does not accept both.
 
-SIREN raises a `ConfigurationError` in two cases:
+`siren.Injector(...)` raises a `ConfigurationError` in two cases:
 
 - A secondary Vertex can never be reached from the primary.
 - A secondary Vertex without `expand` leads to its own particle type again. An
@@ -717,8 +717,11 @@ Earlier versions of SIREN describe a particle by several arguments of the
 [injector_keyword_form.md](injector_keyword_form.md) lists them with the
 argument that replaces each.
 
-The configuration is given when the `Injector` or the `Weighter` is made.
-Attributes such as `injector.primary_type` can be read and cannot be set.
+The configuration is given when the `Injector` or the `Weighter` is made, and
+it is read and checked then: a mistake raises a `ConfigurationError` at that
+line. Attributes such as `injector.primary_type` can be read and cannot be
+set, and a later change to a `Vertex` does not change an injector that was
+made from it. Make a new injector from the changed `Vertex` instead.
 
 ## All arguments
 

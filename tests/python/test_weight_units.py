@@ -167,10 +167,10 @@ def test_the_unit_of_the_normalization_goes_to_the_weight():
 
 
 def test_a_normalization_without_a_unit_warns_and_is_named():
-    weighter = siren.Weighter(
-        _injector(), physical_distributions=_flux(d.NormalizationConstant(3.0)))
     with pytest.warns(UnstatedUnitWarning, match="the normalization of NormalizationConstant"):
-        unit = weighter.weight_unit
+        weighter = siren.Weighter(
+            _injector(), physical_distributions=_flux(d.NormalizationConstant(3.0)))
+    unit = weighter.weight_unit
     assert unit.unit == "1"
     assert unit.unstated == ["the normalization of NormalizationConstant"]
     assert str(unit) == ("1" + _MODEL_UNITS
@@ -181,10 +181,10 @@ def test_a_normalization_without_a_unit_warns_and_is_named():
 
 
 def test_a_python_distribution_without_a_unit_warns_and_is_named():
-    weighter = siren.Weighter(
-        _injector(), physical_distributions=[_FlatEnergy(), d.IsotropicDirection()])
     with pytest.warns(UnstatedUnitWarning, match="_FlatEnergy"):
-        unit = weighter.weight_unit
+        weighter = siren.Weighter(
+            _injector(), physical_distributions=[_FlatEnergy(), d.IsotropicDirection()])
+    unit = weighter.weight_unit
     assert str(unit) == "GeV" + _MODEL_UNITS + "; no unit is stated for _FlatEnergy"
 
 
@@ -195,10 +195,9 @@ def test_a_python_distribution_can_state_its_unit():
 
 
 def test_a_python_distribution_in_another_unit_is_refused():
-    weighter = siren.Weighter(
-        _injector(), physical_distributions=[_FlatEnergyPerMeV(), d.IsotropicDirection()])
     with pytest.raises(ConfigurationError) as error:
-        weighter.weight_unit
+        siren.Weighter(
+            _injector(), physical_distributions=[_FlatEnergyPerMeV(), d.IsotropicDirection()])
     message = str(error.value)
     assert "_FlatEnergyPerMeV" in message
     assert "Give the value in GeV^-1" in message
@@ -241,10 +240,10 @@ def test_the_breakdown_prints_the_units():
 def test_the_breakdown_marks_a_unit_that_is_not_stated():
     injector = _injector()
     trees = list(injector.generate(on_shortfall="raise"))
-    weighter = siren.Weighter(
-        injector, physical_distributions=_flux(d.NormalizationConstant(3.0)))
     with pytest.warns(UnstatedUnitWarning):
-        text = str(weighter.engine.EventWeightWithBreakdown(trees[0]))
+        weighter = siren.Weighter(
+            injector, physical_distributions=_flux(d.NormalizationConstant(3.0)))
+    text = str(weighter.engine.EventWeightWithBreakdown(trees[0]))
     [line] = [line for line in text.splitlines()
               if line.strip().startswith("normalization of the physical distributions")]
     assert line.endswith("[unit not stated]")
@@ -285,16 +284,14 @@ def test_an_injector_with_stated_units_does_not_warn():
 
 
 def test_an_injector_warns_about_a_generation_density_without_a_unit():
-    injector = _injector_generating(_FlatEnergy())
     with pytest.warns(UnstatedUnitWarning, match="No unit is stated for: _FlatEnergy"):
-        engine = injector.engine
-    assert engine.UnstatedUnits() == ["_FlatEnergy"]
+        injector = _injector_generating(_FlatEnergy())
+    assert injector.engine.UnstatedUnits() == ["_FlatEnergy"]
 
 
 def test_an_injector_refuses_a_generation_density_in_another_unit():
-    injector = _injector_generating(_FlatEnergyPerMeV())
     with pytest.raises(ConfigurationError, match="Give the value in GeV\\^-1"):
-        injector.engine
+        _injector_generating(_FlatEnergyPerMeV())
 
 
 # ---- Cross sections and decay widths ----
@@ -421,14 +418,13 @@ def _injector_decaying_with(model):
 ])
 def test_a_model_without_units_warns_in_the_injector_and_the_weighter(make, model, names):
     listed = ", ".join(names)
-    injector = make(model())
     with pytest.warns(UnstatedUnitWarning, match=re.escape("No unit is stated for: " + listed)):
-        engine = injector.engine
-    assert engine.UnstatedUnits() == names
+        injector = make(model())
+    assert injector.engine.UnstatedUnits() == names
 
-    weighter = siren.Weighter(injector)
     with pytest.warns(UnstatedUnitWarning, match=re.escape(listed)):
-        unit = weighter.weight_unit
+        weighter = siren.Weighter(injector)
+    unit = weighter.weight_unit
     assert unit.unstated == names
     assert str(unit) == unit.unit + _MODEL_UNITS + "; no unit is stated for " + listed
 
@@ -483,9 +479,8 @@ def test_a_model_with_stated_units_does_not_warn(make, model):
 ])
 def test_a_model_in_another_unit_is_refused(make, base, attribute, unit, expected):
     Model = type("Model", (base,), {attribute: unit})
-    injector = make(Model())
     with pytest.raises(ConfigurationError) as error:
-        injector.engine
+        make(Model())
     for text in expected:
         assert text in str(error.value)
 
@@ -504,7 +499,7 @@ def test_the_differential_unit_follows_the_measure(measure, unit):
     PerMeV2 = type("PerMeV2", (_ScatteringWithUnits,),
                    {"measure": measure, "differential_cross_section_unit": "cm^2 MeV^-2"})
     with pytest.raises(ConfigurationError, match=re.escape("Give the value in " + unit + " ")):
-        _injector_scattering_with(PerMeV2()).engine
+        _injector_scattering_with(PerMeV2())
 
 
 def test_a_model_without_a_measure_states_a_differential_unit_in_the_units_of_siren():
@@ -517,6 +512,6 @@ def test_a_model_without_a_measure_states_a_differential_unit_in_the_units_of_si
     PerMeV = type("PerMeV", (_ScatteringWithUnits,),
                   {"measure": None, "differential_cross_section_unit": "cm^2 MeV^-1"})
     with pytest.raises(ConfigurationError) as error:
-        _injector_scattering_with(PerMeV()).engine
+        _injector_scattering_with(PerMeV())
     assert "Give the value in cm^2 GeV^-1 " in str(error.value)
     assert "1 cm^2 MeV^-1 = 1000 cm^2 GeV^-1." in str(error.value)

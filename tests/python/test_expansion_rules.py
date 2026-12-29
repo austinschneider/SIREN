@@ -45,10 +45,9 @@ def test_repeated_particle_uses_secondary_expansion_policy(round_trip, tmp_path)
 
 
 def test_expand_rules_and_a_stopping_condition_are_not_accepted_together():
-    injector = _declared_chain(
-        terminal_rules=(depth_below(2),), stopping_condition=_end_below_the_primary)
     with pytest.raises(siren.errors.ConfigurationError, match="not both"):
-        injector.engine
+        _declared_chain(
+            terminal_rules=(depth_below(2),), stopping_condition=_end_below_the_primary)
 
 
 def test_a_stopping_condition_decides_alone_without_expand_rules():
@@ -72,9 +71,8 @@ def test_vertex_without_expand_continues_a_daughter_that_has_a_vertex():
 
 def test_default_expansion_that_never_ends_is_rejected():
     # The secondary NuMu scatters to a NuMu, which would scatter again.
-    injector = _declared_chain(primary_rules=None, terminal_rules=None)
     with pytest.raises(siren.errors.ConfigurationError, match="without end"):
-        injector.engine
+        _declared_chain(primary_rules=None, terminal_rules=None)
 
 
 def test_named_d_meson_is_followed_through_energy_losses_to_its_decay():
@@ -122,9 +120,8 @@ def test_cycle_of_two_secondary_vertices_must_be_named_on_both():
 
 
 def test_empty_expansion_on_the_primary_leaves_the_secondary_unreachable():
-    injector = _declared_chain(primary_rules=(), terminal_rules=())
     with pytest.raises(siren.errors.ConfigurationError, match="unreachable"):
-        injector.engine
+        _declared_chain(primary_rules=(), terminal_rules=())
 
 
 def test_named_expansion_requires_an_advertised_daughter():

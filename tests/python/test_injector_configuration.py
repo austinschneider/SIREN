@@ -73,26 +73,41 @@ def test_the_configuration_of_an_injector_is_read_only(name):
         setattr(generator, name, getattr(generator, name))
 
 
-def test_a_failed_build_leaves_the_injector_unbuilt():
+def test_a_vertex_that_was_refused_can_be_corrected_and_given_again():
     numu = siren.particles.NuMu
-    # The primary lacks its energy, direction and position. Its expand rule
-    # is compiled before that is found.
+    # The primary lacks its energy, direction and position.
     primary = siren.Vertex(numu, siren.interactions.DummyCrossSection(),
                            distributions=[d.PrimaryMass(0)],
                            expand=[siren.expand.depth_below(1)])
     secondary = siren.Vertex(numu, siren.interactions.DummyCrossSection(),
                              distributions=[d.SecondaryPhysicalVertexDistribution()],
                              expand=[])
-    generator = inj.Injector(detector=_injector(chain=False).detector_model,
-                             primary=primary, secondaries=[secondary], events=2, seed=3)
-    for attempt in range(2):
-        with pytest.raises(siren.errors.ConfigurationError, match="PrimaryEnergy"):
-            generator.engine
-        assert generator.stopping_condition is None
+
+    def make():
+        return inj.Injector(detector=_injector(chain=False).detector_model,
+                            primary=primary, secondaries=[secondary], events=2, seed=3)
+
+    with pytest.raises(siren.errors.ConfigurationError, match="PrimaryEnergy"):
+        make()
     primary.distributions = _distributions(25.0)
+    generator = make()
     trees = list(generator.generate(on_shortfall="raise"))
     assert [len(tree.tree) for tree in trees] == [2, 2]
     assert isinstance(generator.stopping_condition, siren.injection.SecondaryExpansion)
+
+
+def test_a_vertex_is_read_when_the_injector_is_made():
+    primary = siren.Vertex(siren.particles.NuMu, siren.interactions.DummyCrossSection(),
+                           distributions=_distributions(25.0))
+    generator = inj.Injector(detector=_injector(chain=False).detector_model,
+                             primary=primary, events=2, seed=3)
+    model = generator.primary_interactions[0]
+    # A later change to the Vertex does not reach the injector.
+    primary.interactions = []
+    primary.distributions = []
+    assert generator.primary_interactions[0] is model
+    assert len(generator.primary_injection_distributions) == len(_distributions(25.0))
+    assert len(list(generator.generate(on_shortfall="raise"))) == 2
 
 
 def test_vertex_injector_rejects_process_keywords():

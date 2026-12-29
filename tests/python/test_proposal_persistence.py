@@ -80,7 +80,6 @@ def _primary_injector(events=10, seed=13, detector_model=None,
         primary_injection_distributions=(
             _injection_distributions(max_distance)),
     )
-    injector._build()
     mixture = _stateful_mixture(xs, signature)
     if attach_phase_space:
         injector.engine.GetPrimaryProcess().SetFinalStateProposal(signature, mixture)

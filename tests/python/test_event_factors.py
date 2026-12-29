@@ -171,7 +171,7 @@ def test_a_pickle_cannot_hold_a_lambda_factor():
 
 @pytest.mark.parametrize("offender", ["expansion", "primary_interaction", "primary_distribution",
                                       "secondary_interaction", "secondary_distribution"])
-def test_the_pickle_checks_lazy_injector_state_after_compilation(offender):
+def test_the_pickle_of_a_weighter_checks_what_its_injector_holds(offender):
     class PythonMass(d.PrimaryMass):
         pass
 
@@ -179,19 +179,22 @@ def test_the_pickle_checks_lazy_injector_state_after_compilation(offender):
         pass
 
     chain = offender == "expansion" or offender.startswith("secondary")
-    inj = _injector(chain=chain)
     if offender == "expansion":
         # expand rules can be stored with a weighter. A stopping function cannot.
         expected = "stopping_condition function"
+    elif offender.endswith("interaction"):
+        expected = "interaction.*Python subclass"
     else:
-        vertex = inj.secondaries[0] if chain else inj.primary
+        expected = "distribution.*Python subclass"
+
+    def change(primary, secondary):
+        vertex = secondary if chain else primary
         if offender.endswith("interaction"):
             vertex.interactions = [_KeepAliveCrossSection()]
-            expected = "interaction.*Python subclass"
-        else:
+        elif offender.endswith("distribution"):
             vertex.distributions[0] = PythonPosition() if chain else PythonMass(0)
-            expected = "distribution.*Python subclass"
 
+    inj = _injector(chain=chain, change=change)
     w = injection.Weighter(
         injectors=[inj], detector_model=inj.detector_model,
         primary_type=siren.particles.NuMu,

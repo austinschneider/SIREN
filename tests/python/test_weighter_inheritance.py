@@ -15,14 +15,20 @@ from test_vertex_spec import _KeepAliveCrossSection
 PT = siren.dataclasses.ParticleType
 
 
-def _injector(*, chain=True, model=None):
-    """A NuMu primary and, with `chain`, a NuMu secondary. Each has one model."""
+def _injector(*, chain=True, model=None, change=None):
+    """A NuMu primary and, with `chain`, a NuMu secondary. Each has one model.
+
+    `change(primary, secondary)` may change the two Vertex objects before the
+    injector reads them.
+    """
     primary = siren.Vertex(
         PT.NuMu, model or interactions.DummyCrossSection(),
         distributions=_distributions(25.0))
     secondary = siren.Vertex(
         PT.NuMu, model or interactions.DummyCrossSection(),
         distributions=[d.SecondaryPhysicalVertexDistribution()])
+    if change is not None:
+        change(primary, secondary)
     return injection.Injector(
         detector=_load_ccm_detector(), primary=primary,
         secondaries=[secondary] if chain else [],
@@ -260,7 +266,6 @@ def test_a_saved_weighter_keeps_the_physical_side(tmp_path):
 
 def test_physical_distributions_of_a_secondary_give_a_warning():
     inj = _injector()
-    weighter = injection.Weighter(
-        inj, secondary_physical_distributions={PT.NuMu: [d.NormalizationConstant(2.0)]})
     with pytest.warns(RuntimeWarning, match="secondary_physical_distributions is not empty for NuMu"):
-        weighter.engine
+        injection.Weighter(
+            inj, secondary_physical_distributions={PT.NuMu: [d.NormalizationConstant(2.0)]})

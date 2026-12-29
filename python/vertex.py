@@ -249,11 +249,11 @@ class Vertex:
             return distributions
         distributions.insert(0, _distributions.PrimaryMass(mass))
         if defined:
-            # stacklevel 4 is the caller of the injector.
+            # stacklevel 5 is the line that makes the Injector.
             warnings.warn(
                 "Vertex({!r}): the primary mass {} GeV is taken from "
                 "particles.define; give PrimaryMass in distributions to "
-                "state it".format(self.particle, mass), UserWarning, stacklevel=4)
+                "state it".format(self.particle, mass), UserWarning, stacklevel=5)
         return distributions
 
     def _final_state_proposals(self):

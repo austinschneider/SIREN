@@ -88,28 +88,6 @@ def _forced_failure_injector(events=5, seed=11, max_attempts=None):
     return inj
 
 
-def test_failed_vertex_build_can_be_retried_after_correction():
-    dists = _distributions(0.0)
-    energy = dists.pop(1)
-    primary = siren.Vertex(
-        _NuMu, interactions.DummyCrossSection(), distributions=dists,
-        expand=(siren.expand.depth_below(1),),
-    )
-    secondary = siren.Vertex(
-        _NuMu, interactions.DummyCrossSection(),
-        distributions=[distributions.SecondaryPhysicalVertexDistribution()],
-        expand=(siren.expand.depth_below(1),),
-    )
-    generator = injection.Injector(
-        events=2, detector=detector.DetectorModel(),
-        primary=primary, secondaries=[secondary], seed=11,
-    )
-    with pytest.raises(siren.errors.ConfigurationError, match="PrimaryEnergy"):
-        generator.engine
-    primary.distributions.insert(1, energy)
-    assert len(generator.engine.GetSecondaryProcessMap()) == 1
-
-
 def _depth_ge_1(tree, datum, i):
     """Expand one chain level. Defined at module scope so pickle can carry it
     by reference (a lambda would not survive the pickle state tuple)."""
@@ -274,7 +252,7 @@ def test_reset_with_a_seed_starts_the_random_numbers_from_that_seed():
     assert (inj.seed, inj.progress.events) == (first_seed + 1, 5)
 
 
-def test_reset_with_a_seed_before_the_build():
+def test_reset_with_a_seed_before_the_first_event():
     inj = _working_injector(events=5)
     inj.reset(events=4, seed=901)
     assert inj.seed == 901
@@ -422,7 +400,6 @@ def test_save_secondary_trampoline_raises_not_serializable(tmp_path):
             _NuMu: [distributions.SecondaryPhysicalVertexDistribution()]},
         stopping_condition=lambda datum, i: True,
     )
-    inj._build()
     with pytest.raises(siren.errors.NotSerializableError) as exc:
         siren.save(tmp_path / "inj.siren", inj)
     assert any("secondary" in o for o in exc.value.offenders)
@@ -441,7 +418,6 @@ def test_save_stopping_condition_raises_not_serializable(tmp_path):
         primary_injection_distributions=_distributions(0.0),
         stopping_condition=lambda datum, i: True,
     )
-    inj._build()
     with pytest.raises(siren.errors.NotSerializableError) as exc:
         siren.save(tmp_path / "inj.siren", inj)
     assert any("stopping condition" in o for o in exc.value.offenders)
@@ -475,15 +451,14 @@ def test_duplicate_secondary_vertex_type_raises():
     # Both resolve to DummyCrossSection's signature primary type.
     assert va._resolved_particle == vb._resolved_particle
 
-    inj = injection.Injector(
-        detector=detector.DetectorModel(),
-        primary=primary,
-        secondaries=(va, vb),
-        events=2,
-        seed=1,
-    )
     with pytest.raises(siren.errors.ConfigurationError, match="same particle type"):
-        inj._build()
+        injection.Injector(
+            detector=detector.DetectorModel(),
+            primary=primary,
+            secondaries=(va, vb),
+            events=2,
+            seed=1,
+        )
 
 
 # ------------------------------------------------------------------ #
@@ -547,7 +522,6 @@ def test_pickle_roundtrip_resumes_the_rng_stream():
     injector RESUMES the generation stream where the original left off rather
     than restarting from the seed."""
     inj = _working_injector(events=5, seed=11)
-    inj._build()
     engine = inj.engine.GetRandom()
     for _ in range(15):
         engine.Uniform(0.0, 1.0)
@@ -581,7 +555,6 @@ def test_pickle_roundtrip_preserves_stopping_condition_on_engine():
 def test_pickle_roundtrips_phase_space_map():
     """Pickle keeps the final-state proposals as seen from Python and from C++."""
     inj = _forced_failure_injector(events=2, seed=1)
-    inj._build()
     xs = interactions.DummyCrossSection()
     sig = xs.GetPossibleSignatures()[0]
     mc = injection.MixtureProposal([injection.Isotropic2BodyProposal()])
@@ -605,7 +578,6 @@ def test_pickle_allows_stopping_condition():
         primary_injection_distributions=_distributions(0.0),
         stopping_condition=_depth_ge_1,
     )
-    inj._build()
     blob = pickle.dumps(inj)   # must not raise
     restored = pickle.loads(blob)
     assert restored.stopping_condition is _depth_ge_1
