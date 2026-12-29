@@ -31,13 +31,6 @@ inline bool OnShellParentValid(siren::dataclasses::InteractionRecord const & rec
     return std::abs(momentum[0] - shell_energy) <= kOnShellEnergyTolerance * shell_energy;
 }
 
-// Returns the on-shell four-momentum of the primary: its three-momentum with
-// the energy set by its mass. The record itself is not changed.
-inline siren::math::FourMomentum OnShellParent(siren::dataclasses::InteractionRecord const & record) {
-    return siren::math::FourMomentum::FromMass(
-        record.primary_mass, record.PrimaryFourMomentum().Momentum());
-}
-
 // Throws InjectionFailure with reason KinematicallyForbidden unless
 // OnShellParentValid holds.
 inline void RequireOnShellParent(siren::dataclasses::InteractionRecord const & record) {

@@ -30,8 +30,9 @@ is the reason a boost requires the first kind.
 `InteractionRecord` returns its momenta with `PrimaryFourMomentum()` and
 `SecondaryFourMomentum(i)`, and stores one with
 `SetSecondaryFourMomentum(i, momentum)`. The values it returns are of the
-second kind, because the record stores only the four components. Rebuild a
-particle from its mass before using it in a boost.
+second kind, because they are the four components as stored. For a boost, use
+`OnShellPrimary()` and `OnShellSecondary(i)`: they return the first kind, the
+three-momentum of the record with the energy set by the recorded mass.
 
 The example places the first daughter of a two-body decay. `rest_momentum` is
 the three-momentum of the daughter in the rest frame of the parent, a
@@ -42,9 +43,8 @@ the three-momentum of the daughter in the rest frame of the parent, a
 #include "SIREN/math/FourMomentum.h"
 using siren::math::FourMomentum;
 
-// The parent, rebuilt on its mass shell from the recorded three-momentum.
-FourMomentum parent = FourMomentum::FromMass(
-    record.primary_mass, record.PrimaryFourMomentum().Momentum());
+// The parent on its mass shell.
+FourMomentum parent = record.OnShellPrimary();
 
 // The daughter in the parent rest frame, then in the laboratory frame.
 FourMomentum daughter = FourMomentum::FromMass(daughter_mass, rest_momentum);
@@ -73,7 +73,8 @@ The same class is `siren.math.FourMomentum`, with the methods `from_mass`,
 components.
 
 A record returns its four-momenta with `get_primary_four_momentum()` and
-`get_secondary_four_momentum(i)`. It stores them with
+`get_secondary_four_momentum(i)`, as stored, and with `on_shell_primary()` and
+`on_shell_secondary(i)` on the mass shell, for a boost. It stores them with
 `set_primary_four_momentum(p)` and `set_secondary_four_momentum(i, p)`, which
 do not change a mass stored in the record.
 
@@ -85,14 +86,13 @@ same names for its values. Two points differ:
   therefore also stores the mass of `p`, if it is known and you have not
   stored a mass before.
 
-The parent below is built from its mass again, because the record stores only
-the four components and a boost needs a known mass.
+The parent below is read on its mass shell, because a boost needs a known
+mass.
 
 ```python
 from siren.math import FourMomentum, Vector3D
 
-parent = FourMomentum.from_mass(record.primary_mass,
-                                record.get_primary_four_momentum().three_momentum())
+parent = record.on_shell_primary()
 daughter = FourMomentum.from_mass(0.0, Vector3D(0, 0, 0.5))
 record.set_secondary_four_momentum(0, daughter.boost_to_lab(parent))
 ```

@@ -44,8 +44,7 @@ class AsymmetricScattering(siren.CrossSectionModel):
         # Cross section per solid angle of the outgoing neutrino in the
         # centre-of-mass frame.
         center_of_mass = self.center_of_mass(record)
-        neutrino = FourMomentum.from_mass(
-            record.secondary_masses[0], record.get_secondary_four_momentum(0).three_momentum())
+        neutrino = record.on_shell_secondary(0)
         axis = center_of_mass.three_momentum().normalized()
         direction = neutrino.boost_to_rest(center_of_mass).three_momentum().normalized()
         cos_theta = Vector3D.scalar_product(axis, direction)

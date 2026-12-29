@@ -5,6 +5,7 @@
 // (it includes main()).
 
 #include <array>
+#include <cmath>
 #include <sstream>
 #include <string>
 
@@ -338,6 +339,30 @@ TEST(InteractionRecord_FourMomentum, ReadsAndWritesTheStoredComponents) {
     EXPECT_DOUBLE_EQ(record.primary_mass, 9.0);
     EXPECT_THROW(record.SecondaryFourMomentum(2), std::out_of_range);
     EXPECT_THROW(record.SetSecondaryFourMomentum(2, primary), std::out_of_range);
+}
+
+TEST(InteractionRecord_FourMomentum, GivesTheParticlesOnTheirMassShell) {
+    siren::dataclasses::InteractionRecord record;
+    record.primary_mass = 3.0;
+    record.primary_momentum = {7.0, 0.0, 0.0, 4.0};  // the stored energy is not 5
+    record.secondary_masses = {0.0, 1.0};
+    record.secondary_momenta = {{2.0, 0.0, 0.0, 2.0}, {9.0, 0.0, 2.0, 0.0}};
+
+    auto primary = record.OnShellPrimary();
+    EXPECT_TRUE(primary.HasKnownMass());
+    EXPECT_DOUBLE_EQ(primary.Mass(), 3.0);
+    EXPECT_DOUBLE_EQ(primary.Energy(), 5.0);
+    EXPECT_DOUBLE_EQ(primary.Momentum().GetZ(), 4.0);
+    auto secondary = record.OnShellSecondary(1);
+    EXPECT_DOUBLE_EQ(secondary.Mass(), 1.0);
+    EXPECT_DOUBLE_EQ(secondary.Energy(), std::sqrt(5.0));
+    // The photon along the flight of the primary, seen from its rest frame.
+    EXPECT_NEAR(record.OnShellSecondary(0).BoostToRest(primary).Energy(), 2.0 / 3.0, 1e-12);
+
+    // The record is not changed.
+    EXPECT_DOUBLE_EQ(record.primary_momentum[0], 7.0);
+    EXPECT_DOUBLE_EQ(record.secondary_momenta[1][0], 9.0);
+    EXPECT_THROW(record.OnShellSecondary(2), std::out_of_range);
 }
 
 TEST(InteractionRecord_FourMomentum, SecondaryCheckNeedsTypesMassesAndMomenta) {

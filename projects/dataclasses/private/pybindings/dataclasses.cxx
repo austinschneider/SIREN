@@ -226,6 +226,10 @@ PYBIND11_MODULE(dataclasses, m) {
                                                siren::math::FourMomentum const & momentum) {
             cdr.SetSecondaryFourMomentum(SecondaryMomentumIndex(index), momentum);
         }, py::arg("index"), py::arg("four_momentum"))
+        .def("on_shell_primary", &CrossSectionDistributionRecord::OnShellPrimary)
+        .def("on_shell_secondary", [](CrossSectionDistributionRecord const & cdr, py::handle index) {
+            return cdr.OnShellSecondary(SecondaryMomentumIndex(index));
+        }, py::arg("index"))
         .def_property_readonly("secondary_ids", [](CrossSectionDistributionRecord const & cdr) {
             return SecondaryValues<ParticleID>(cdr, &SecondaryParticleRecord::GetID);
         })
@@ -305,6 +309,14 @@ PYBIND11_MODULE(dataclasses, m) {
                                                siren::math::FourMomentum const & momentum) {
             record.SetSecondaryFourMomentum(SecondaryMomentumIndex(index), momentum);
         }, py::arg("index"), py::arg("four_momentum"))
+        .def("on_shell_primary", &InteractionRecord::OnShellPrimary,
+            "The primary on its mass shell, which a boost needs: its three-momentum\n"
+            "with the energy set by primary_mass.")
+        .def("on_shell_secondary", [](InteractionRecord const & record, py::handle index) {
+            return record.OnShellSecondary(SecondaryMomentumIndex(index));
+        }, py::arg("index"),
+            "Secondary `index` on its mass shell: its three-momentum with the energy\n"
+            "set by its entry of secondary_masses.")
         .def_readwrite("primary_momentum",&InteractionRecord::primary_momentum)
         .def_readwrite("primary_helicity",&InteractionRecord::primary_helicity)
         .def_readwrite("target_id",&InteractionRecord::target_id)

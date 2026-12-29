@@ -175,6 +175,31 @@ def test_the_sampling_record_has_the_names_of_the_interaction_record():
         "get_secondary_particle_record", "get_secondary_particle_records"}
 
 
+def test_a_record_gives_its_particles_on_their_mass_shell():
+    r = dc.InteractionRecord()
+    r.primary_mass = 3.0
+    r.primary_momentum = [7.0, 0.0, 0.0, 4.0]    # the stored energy is not 5
+    r.secondary_masses = [0.0, 1.0]
+    r.secondary_momenta = [[2.0, 0.0, 0.0, 2.0], [9.0, 0.0, 2.0, 0.0]]
+    primary = r.on_shell_primary()
+    assert primary.has_known_mass()
+    assert (primary.mass(), primary.energy()) == (3.0, 5.0)
+    assert r.on_shell_secondary(1).energy() == math.sqrt(5.0)
+    # The photon along the flight of the primary, seen from its rest frame.
+    assert r.on_shell_secondary(0).boost_to_rest(primary).energy() == pytest.approx(2.0 / 3.0)
+    assert r.primary_momentum[0] == 7.0 and r.secondary_momenta[1][0] == 9.0
+    for index in (-1, 2):
+        with pytest.raises(IndexError):
+            r.on_shell_secondary(index)
+
+    # The record that a model samples into has the same two methods.
+    r.signature.secondary_types = [dc.ParticleType.Gamma, dc.ParticleType.NuLight]
+    sampling = dc.CrossSectionDistributionRecord(r)
+    assert sampling.on_shell_primary().components() == primary.components()
+    sampling.set_secondary_four_momentum(0, P4.from_mass(0.0, Vector3D(0.0, 0.0, 2.0)))
+    assert sampling.on_shell_secondary(0).components() == [2.0, 0.0, 0.0, 2.0]
+
+
 def test_the_sampling_record_reads_and_writes_like_the_interaction_record():
     r = dc.InteractionRecord()
     r.signature.primary_type = dc.ParticleType.N4

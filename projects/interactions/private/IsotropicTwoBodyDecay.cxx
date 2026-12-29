@@ -121,7 +121,7 @@ void IsotropicTwoBodyDecay::SampleFinalState(siren::dataclasses::CrossSectionDis
             "IsotropicTwoBodyDecay has no kinematically allowed two-body phase space");
     double u_cos = random->Uniform(0, 1);
     double u_phi = random->Uniform(0, 1);
-    auto parent = OnShellParent(record);
+    auto parent = record.OnShellPrimary();
     auto daughters = siren::math::IsotropicTwoBodyDecayMomenta(
         parent, masses_[0], masses_[1], u_cos, u_phi);
     for (std::size_t i = 0; i < 2; ++i) {

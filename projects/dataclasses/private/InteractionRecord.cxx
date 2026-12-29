@@ -1083,6 +1083,15 @@ siren::math::FourMomentum CrossSectionDistributionRecord::SecondaryFourMomentum(
     return siren::math::FourMomentum::FromComponents(secondary_particles.at(index).GetFourMomentum());
 }
 
+siren::math::FourMomentum CrossSectionDistributionRecord::OnShellPrimary() const {
+    return siren::math::FourMomentum::FromMass(primary_mass, PrimaryFourMomentum().Momentum());
+}
+
+siren::math::FourMomentum CrossSectionDistributionRecord::OnShellSecondary(std::size_t index) const {
+    return siren::math::FourMomentum::FromMass(
+        secondary_particles.at(index).GetMass(), SecondaryFourMomentum(index).Momentum());
+}
+
 void CrossSectionDistributionRecord::SetSecondaryFourMomentum(
         std::size_t index, siren::math::FourMomentum const & momentum) {
     SecondaryParticleRecord & secondary = secondary_particles.at(index);
@@ -1231,6 +1240,15 @@ siren::math::FourMomentum InteractionRecord::PrimaryFourMomentum() const {
 
 siren::math::FourMomentum InteractionRecord::SecondaryFourMomentum(std::size_t index) const {
     return siren::math::FourMomentum::FromComponents(secondary_momenta.at(index));
+}
+
+siren::math::FourMomentum InteractionRecord::OnShellPrimary() const {
+    return siren::math::FourMomentum::FromMass(primary_mass, PrimaryFourMomentum().Momentum());
+}
+
+siren::math::FourMomentum InteractionRecord::OnShellSecondary(std::size_t index) const {
+    return siren::math::FourMomentum::FromMass(
+        secondary_masses.at(index), SecondaryFourMomentum(index).Momentum());
 }
 
 void InteractionRecord::SetSecondaryFourMomentum(
