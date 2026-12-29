@@ -5,6 +5,7 @@
 #include <array>
 #include <cmath>
 #include <stdexcept>
+#include <string>
 #include <rk/rk.hh>
 
 #include "SIREN/math/Vector3D.h"
@@ -107,7 +108,12 @@ private:
 
     FourMomentum Boost(FourMomentum const & frame, bool inverse) const {
         if (!known_mass_ || !frame.known_mass_)
-            throw std::domain_error("A boost needs explicitly known particle and frame masses");
+            throw std::domain_error(
+                std::string("A boost needs a known mass, which ")
+                + (known_mass_ ? "the frame" : "the four-momentum to boost")
+                + " does not have. Make it with from_mass (FromMass in C++), or read it"
+                  " from a record with on_shell=True (OnShellPrimaryFourMomentum or"
+                  " OnShellSecondaryFourMomentum in C++).");
         Mass();
         if (!(frame.Mass() > 0.0) || !(frame.Energy() > 0.0))
             throw std::domain_error("A boost frame needs positive mass and energy");

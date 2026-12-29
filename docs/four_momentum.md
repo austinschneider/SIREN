@@ -62,7 +62,8 @@ record.SetSecondaryFourMomentum(0, daughter.BoostToLab(parent));
 - `FourMomentum::InvariantMass(a, b)` returns the invariant mass of a pair.
 
 A boost throws `std::domain_error` if either four-momentum has no known mass,
-or if the frame does not have a positive mass and energy.
+or if the frame does not have a positive mass and energy. For a missing mass
+the message says which of the two lacks it.
 
 ## In Python
 
@@ -99,5 +100,6 @@ daughter = FourMomentum.from_mass(0.0, Vector3D(0, 0, 0.5))
 record.set_secondary_four_momentum(0, daughter.boost_to_lab(parent))
 ```
 
-A boost raises `ValueError` if either four-momentum has no known mass. An
+A boost raises `ValueError` if either four-momentum has no known mass. The
+message says which of the two, and names `from_mass` and `on_shell=True`. An
 index outside the list of secondaries raises `IndexError`.

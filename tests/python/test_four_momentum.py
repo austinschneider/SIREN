@@ -154,11 +154,12 @@ def test_raw_mass_residue_cannot_be_promoted_by_a_boost():
     frame = P4.from_mass(0.135, Vector3D(0., 0., 100.))
     assert raw.mass() > 0.
     assert not raw.has_known_mass()
+    # The error says which of the two has no known mass, and how to get one.
     for operation in (raw.boost_to_lab, raw.boost_to_rest):
-        with pytest.raises(ValueError, match="explicitly known"):
+        with pytest.raises(ValueError, match="which the four-momentum to boost does not have"):
             operation(frame)
     particle = P4.from_mass(0., raw.three_momentum())
-    with pytest.raises(ValueError, match="explicitly known"):
+    with pytest.raises(ValueError, match=r"which the frame does not have.*from_mass.*on_shell=True"):
         particle.boost_to_lab(P4.from_components(frame.components()))
     assert particle.boost_to_lab(frame).mass() == 0.
 
