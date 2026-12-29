@@ -55,7 +55,7 @@ def test_closure_report_renders_and_raises():
     text = str(report)
     assert "Closure report" in text
     # A passing report does not raise.
-    report.raise_if_failed()
+    report.raise_unless_passed()
 
 
 # ------------------------------------------------------------------ #
@@ -94,7 +94,7 @@ def test_broken_density_fails_closure():
 def test_broken_density_raises():
     report = siren.closure.check_closure(SkewedDensityDecay(), record_of(SkewedDensityDecay()), samples=4000, seed=2)
     with pytest.raises(ClosureError):
-        report.raise_if_failed()
+        report.raise_unless_passed()
 
 
 # ------------------------------------------------------------------ #
@@ -138,7 +138,7 @@ def test_uniform_scale_error_fails_via_normalization():
 def test_uniform_scale_error_raises():
     report = siren.closure.check_closure(ScaledDensityDecay(), record_of(ScaledDensityDecay()), samples=4000, seed=3)
     with pytest.raises(ClosureError):
-        report.raise_if_failed()
+        report.raise_unless_passed()
 
 
 # ------------------------------------------------------------------ #

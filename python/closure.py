@@ -1,7 +1,7 @@
 """check_closure: test that a sampler follows the differential cross section or width.
 
     report = siren.closure.check_closure(model, record, samples=20000, seed=7)
-    report.raise_if_failed()
+    report.raise_unless_passed()
 
 The test draws final states from the model. It also draws final states from a
 reference sampler whose density g is known: for two bodies in the final state,
@@ -99,7 +99,7 @@ class ClosureReport:
             return 'failed'
         return 'passed' if self.ok else 'incomplete'
 
-    def raise_if_failed(self):
+    def raise_unless_passed(self):
         """Raise ClosureError unless every check passed."""
         if not self.ok:
             raise ClosureError(str(self))

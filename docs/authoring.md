@@ -182,7 +182,7 @@ differential width or cross section.
 ```python
 report = siren.closure.check_closure(model, record, samples=20000, seed=7)
 print(report)
-report.raise_if_failed()
+report.raise_unless_passed()
 ```
 
 `record` is an `InteractionRecord` with the signature, the masses and the
@@ -201,7 +201,7 @@ The check is made for these measures:
 | scattering into two particles of fixed mass | `SolidAngleRest`, `Q2`, `Q2Phi`, `FixedMassY`, `FixedMassYPhi` |
 | decay or scattering into three particles | `Recursive2Body`, `DalitzPair` |
 
-`raise_if_failed()` raises a `ClosureError` unless every check passed. The
+`raise_unless_passed()` raises a `ClosureError` unless every check passed. The
 result is one of three:
 
 - **passed.** The sampler and the density agree for the momentum, the model

@@ -164,7 +164,7 @@ def test_invalid_sample_density_is_a_failure(density):
     assert report.status == 'failed'
     assert 'model sample 0' in report.worst_region
     with pytest.raises(ClosureError):
-        report.raise_if_failed()
+        report.raise_unless_passed()
 
 
 def test_invalid_reference_density_cannot_be_converted_to_zero():
@@ -202,7 +202,7 @@ def test_sparse_reference_coverage_is_incomplete():
     assert report.worst_region == ''
     assert report.joint_shape is None
     with pytest.raises(ClosureError):
-        report.raise_if_failed()
+        report.raise_unless_passed()
 
 
 def test_unresolved_angular_coordinate_is_incomplete():
@@ -345,7 +345,7 @@ def test_sampler_cached_density_cannot_certify_an_isotropic_mismatch(correlation
     assert report.checks['normalization'] == report.checks['shape'] == 'incomplete'
     assert any('sampler-written interaction parameters' in note for note in report.notes)
     with pytest.raises(ClosureError):
-        report.raise_if_failed()
+        report.raise_unless_passed()
 
 
 def test_required_sampler_parameter_is_incomplete_even_without_a_fallback():

@@ -22,7 +22,7 @@ PythonImplementationError = _utilities.PythonImplementationError
 class ClosureError(RuntimeError):
     """The sampler of a model does not follow its differential cross section or width.
 
-    Raised by ``check_closure(...).raise_if_failed()``.
+    Raised by ``check_closure(...).raise_unless_passed()``.
     """
 
 
