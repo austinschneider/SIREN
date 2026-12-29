@@ -239,7 +239,6 @@ class Injector:
         self.__injector, self.__seed, self.__stopping_condition = _build_engine(
             _run_plan(attempts, events, max_attempts), detector, primary,
             self.__secondary_vertices, seed, stopping_condition)
-        self.__stopping_revision = self.__injector.GetStoppingConditionRevision()
 
     def __setattr__(self, name, value):
         # A name that the class does not have would be stored and never read.
@@ -386,7 +385,11 @@ class Injector:
 
     @property
     def engine(self):
-        """The C++ injector."""
+        """The C++ injector.
+
+        This object does not follow a change that is made to it directly, for
+        example with ``SetStoppingCondition``.
+        """
         return self.__injector
 
     def _guard_serializable(self, keeps_stopping_function=False):
@@ -426,7 +429,6 @@ class Injector:
         result = _copy_state(self)
         memo[id(self)] = result
         result.__injector = copy.deepcopy(self.__injector, memo)
-        result.__stopping_revision = result.__injector.GetStoppingConditionRevision()
         return result
 
     # ------------------------------------------------------------------ #
@@ -438,17 +440,13 @@ class Injector:
         self._guard_serializable(keeps_stopping_function=True)
         condition = self.stopping_condition
         if condition is not None and not isinstance(condition, _injection.SecondaryExpansion):
-            # A callback set directly on the engine comes back as a pybind
-            # wrapper, whose pickle error ("cannot pickle 'PyCapsule'") does
-            # not say what to change.
+            # The error of pickle for a lambda does not say what to change.
             try:
                 pickle.dumps(condition)
             except Exception as error:
                 raise _errors.NotSerializableError(
-                    "the stopping condition cannot be pickled ({}: {}). A callback "
-                    "set directly with injector.engine.SetStoppingCondition loses "
-                    "its Python identity; give a picklable function as "
-                    "Injector(stopping_condition=...), or use Vertex(expand=[...])."
+                    "the stopping condition cannot be pickled ({}: {}). Define it with "
+                    "def in an importable module, or use Vertex(expand=[...])."
                     .format(type(error).__name__, error),
                     offenders=["stopping condition is not picklable"]) from error
         return (self.__seed, condition, engine._getstate_without_callback())
@@ -465,7 +463,6 @@ class Injector:
         if condition is not None:
             _set_stopping_condition(self.__injector, condition)
         self.__stopping_condition = condition
-        self.__stopping_revision = self.__injector.GetStoppingConditionRevision()
 
     # ------------------------------------------------------------------ #
     #  Properties (read only)                                              #
@@ -501,18 +498,11 @@ class Injector:
 
     @property
     def stopping_condition(self):
-        """What ends daughters: the function, or the compiled expand rules.
+        """What ends daughters, as the constructor defined it.
 
-        None if no rule continues a daughter.
+        The function that was given, or the rules compiled from ``expand`` of
+        the Vertex objects. None if no rule continues a daughter.
         """
-        # A condition set directly on the C++ injector is read back from it.
-        revision = self.__injector.GetStoppingConditionRevision()
-        if revision != self.__stopping_revision:
-            condition = self.__injector.GetSecondaryExpansion()
-            if condition is None and self.__injector.HasStoppingCondition():
-                condition = self.__injector.GetStoppingCondition()
-            self.__stopping_condition = condition
-            self.__stopping_revision = revision
         return self.__stopping_condition
 
     # The processes as the C++ injector holds them.

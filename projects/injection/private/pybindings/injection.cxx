@@ -387,7 +387,6 @@ PYBIND11_MODULE(injection,m) {
     .def("SetSecondaryExpansion", &Injector::SetSecondaryExpansion)
     .def("GetSecondaryExpansion", &Injector::GetSecondaryExpansion)
     .def("HasStoppingCondition", &Injector::HasStoppingCondition)
-    .def("GetStoppingConditionRevision", &Injector::GetStoppingConditionRevision)
     .def("SetSecondaryProcesses", &Injector::SetSecondaryProcesses, keep_alive<1, 2>())
     // For the Python Injector pickle, which keeps the callback itself. Counts as a save.
     .def("_getstate_without_callback", [warn_if_unfinished](std::shared_ptr<Injector> injector) {

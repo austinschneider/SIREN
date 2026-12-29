@@ -738,7 +738,6 @@ void Injector::LoadInjector(std::string const & filename) {
     auto preserved_random = random;
     auto preserved_stopping_condition = stopping_condition;
     auto preserved_expansion = secondary_expansion_;
-    auto next_revision = stopping_condition_revision_ + 1;
     {
         std::ifstream is(filename, std::ios::binary);
         ::cereal::BinaryInputArchive archive(is);
@@ -759,7 +758,6 @@ void Injector::LoadInjector(std::string const & filename) {
                     temp.stopping_condition = preserved_stopping_condition;
                     temp.secondary_expansion_ = preserved_expansion;
                 }
-                temp.stopping_condition_revision_ = next_revision;
                 *this = std::move(temp);
             } catch(std::exception const & e) {
                 throw std::runtime_error(
@@ -778,7 +776,6 @@ void Injector::LoadInjector(std::string const & filename) {
         temp.load(archive, 0);
         temp.stopping_condition = preserved_stopping_condition;
         temp.secondary_expansion_ = preserved_expansion;
-        temp.stopping_condition_revision_ = next_revision;
         *this = std::move(temp);
     } catch(std::exception const & e) {
         throw std::runtime_error(

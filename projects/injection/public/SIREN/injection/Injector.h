@@ -170,7 +170,6 @@ protected:
     std::string last_failure_message_;
     siren::utilities::FailureReason last_failure_reason_ = siren::utilities::FailureReason::Unspecified;
     std::shared_ptr<SecondaryExpansion> secondary_expansion_;
-    std::size_t stopping_condition_revision_ = 0;
     siren::dataclasses::InteractionTree last_failed_tree_;
     std::shared_ptr<siren::utilities::SIREN_random> random;
     std::shared_ptr<siren::detector::DetectorModel> detector_model;
@@ -194,15 +193,15 @@ public:
     Injector(RunPlan plan, std::shared_ptr<siren::detector::DetectorModel> detector_model, std::shared_ptr<injection::PrimaryInjectionProcess> primary_process, std::shared_ptr<siren::utilities::SIREN_random> random);
     Injector(RunPlan plan, std::shared_ptr<siren::detector::DetectorModel> detector_model, std::shared_ptr<injection::PrimaryInjectionProcess> primary_process, std::vector<std::shared_ptr<injection::SecondaryInjectionProcess>> secondary_processes, std::shared_ptr<siren::utilities::SIREN_random> random);
 
+    // What ends daughters is a function, or SecondaryExpansion rules, which an
+    // archive can hold. Setting one removes the other.
     void SetStoppingCondition(StoppingCondition f_in) {
         secondary_expansion_.reset();
         stopping_condition = std::move(f_in);
-        ++stopping_condition_revision_;
     }
     void SetSecondaryExpansion(std::shared_ptr<SecondaryExpansion> rules) {
         stopping_condition = {};
         secondary_expansion_ = std::move(rules);
-        ++stopping_condition_revision_;
     }
     bool HasStoppingCondition() const { return bool(stopping_condition); }
     // Returns save(), run without the stopping function, which an archive
@@ -220,7 +219,6 @@ public:
             throw;
         }
     }
-    std::size_t GetStoppingConditionRevision() const { return stopping_condition_revision_; }
     std::shared_ptr<SecondaryExpansion> GetSecondaryExpansion() const { return secondary_expansion_; }
     StoppingCondition GetStoppingCondition() {
         if (secondary_expansion_) {
@@ -390,7 +388,6 @@ public:
         if(version >= 2)
             archive(::cereal::make_nvp("SecondaryExpansion", secondary_expansion_));
         stopping_condition = {};
-        ++stopping_condition_revision_;
         SetPrimaryProcess(_primary_process);
         SetSecondaryProcesses(_secondary_processes);
         run_record_.saved = true;
