@@ -62,7 +62,10 @@ def test_without_arguments_the_weight_uses_the_generating_models_and_no_flux():
     inj = _injector()
     w = injection.Weighter(inj)
     assert w.primary_interactions[0] is inj.primary.interactions[0]
-    assert w.secondary_interactions[PT.NuMu][0] is inj.secondaries[0].interactions[0]
+    # The secondary is a NuMu too, with an equal model. One list holds for the type.
+    assert inj.secondaries[0].interactions[0] is not inj.primary.interactions[0]
+    assert w.secondary_interactions[PT.NuMu][0] is inj.primary.interactions[0]
+    assert dict(w.physical_interactions) == {PT.NuMu: (inj.primary.interactions[0],)}
     assert w.primary_physical_distributions == []
     assert w.secondary_physical_distributions == {}
 
@@ -171,6 +174,22 @@ def test_injectors_with_different_models_need_physical_interactions():
     w = injection.Weighter([first, second], physical_interactions={"NuMu": chosen})
     assert w.primary_interactions[0] is chosen
     assert w.secondary_interactions[PT.NuMu][0] is chosen
+
+
+def test_a_primary_and_a_secondary_with_different_models_need_physical_interactions():
+    other = _OtherCrossSection()
+
+    def give_the_secondary_another_model(primary, secondary):
+        secondary.interactions[:] = [other]
+
+    inj = _injector(change=give_the_secondary_another_model)
+    with pytest.raises(ConfigurationError, match="different interaction models for NuMu"):
+        injection.Weighter(inj)
+    # The models that generated the events stay as they are.
+    w = injection.Weighter(inj, physical_interactions={"NuMu": other})
+    assert dict(w.physical_interactions) == {PT.NuMu: (other,)}
+    assert w.primary_interactions == w.secondary_interactions[PT.NuMu] == [other]
+    assert inj.engine.GetPrimaryProcess().interactions.GetCrossSections()[0] is not other
 
 
 def _injector_of(models):

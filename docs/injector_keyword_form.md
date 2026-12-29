@@ -67,6 +67,8 @@ points from earlier versions:
   type. If `secondary_interactions` gives other models for that type, the
   weighter raises a `ConfigurationError`. A secondary type that
   `secondary_interactions` does not name keeps the models of the injectors.
+  If the injector itself has other models for the primary than for a
+  secondary of the same type, the weighter asks for the models of that type.
 - **Three features need a Vertex.** A proposal for the final state, a
   selection of decays and a choice of the weighting mode are arguments of a
   Vertex only.

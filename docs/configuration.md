@@ -602,8 +602,11 @@ more things:
   [several injectors in one weighter](weighting.md#several-injectors-in-one-weighter).
 - **Other physical models.** `physical_interactions={"N4": [other_decay]}`
   weights the events with models that differ from the ones used to generate
-  them. Name only the particle types that differ. Use this also when two
-  injectors were generated with different models.
+  them. Name only the particle types that differ. The entry holds for the
+  primary and for a secondary of that type. Use this also when two injectors,
+  or the primary and a secondary of one injector, were generated with
+  different models for one particle type: the weight has one list of models
+  for a type, and the weighter raises `ConfigurationError` until you say which.
 - **Another flux or parameter value.** Make another `Weighter` with the same
   injectors and another `physical_distributions` or `physical_interactions`.
   The events and the injectors do not change.
