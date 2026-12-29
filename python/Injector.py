@@ -137,8 +137,8 @@ def _build_engine(plan, detector, primary, secondaries, seed, stopping_condition
     if condition is not None:
         _set_stopping_condition(engine, condition)
 
-    # A stated unit that SIREN does not work in is refused by the C++ injector.
-    unstated = engine.UnstatedUnits()
+    # A stated unit that SIREN does not work in is refused here.
+    unstated = engine.CheckUnits()
     if unstated:
         # stacklevel 3 is the line that makes the Injector.
         warnings.warn(

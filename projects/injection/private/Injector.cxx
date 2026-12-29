@@ -80,7 +80,7 @@ bool Injector::Finished() const {
     return plan_.CountsEvents() and progress_.events >= plan_.events;
 }
 
-std::vector<std::string> Injector::UnstatedUnits() const {
+std::vector<std::string> Injector::CheckUnits() const {
     std::vector<std::string> unstated;
     auto add_process = [&unstated](InjectionProcess const & process, auto const & distributions) {
         for(auto const & distribution : distributions) {
@@ -91,7 +91,7 @@ std::vector<std::string> Injector::UnstatedUnits() const {
                 siren::utilities::RequireStandardUnit(unit, "The density of " + distribution->Name());
         }
         if(process.GetInteractions())
-            for(std::string const & name : process.GetInteractions()->UnstatedUnits())
+            for(std::string const & name : process.GetInteractions()->CheckUnits())
                 siren::utilities::AppendUnique(unstated, name);
     };
     if(primary_process)

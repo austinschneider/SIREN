@@ -280,13 +280,13 @@ def _injector_generating(spectrum):
 def test_an_injector_with_stated_units_does_not_warn():
     with warnings.catch_warnings():
         warnings.simplefilter("error", UnstatedUnitWarning)
-        assert _injector_generating(_FlatEnergyPerGeV()).engine.UnstatedUnits() == []
+        assert _injector_generating(_FlatEnergyPerGeV()).engine.CheckUnits() == []
 
 
 def test_an_injector_warns_about_a_generation_density_without_a_unit():
     with pytest.warns(UnstatedUnitWarning, match="No unit is stated for: _FlatEnergy"):
         injector = _injector_generating(_FlatEnergy())
-    assert injector.engine.UnstatedUnits() == ["_FlatEnergy"]
+    assert injector.engine.CheckUnits() == ["_FlatEnergy"]
 
 
 def test_an_injector_refuses_a_generation_density_in_another_unit():
@@ -420,7 +420,7 @@ def test_a_model_without_units_warns_in_the_injector_and_the_weighter(make, mode
     listed = ", ".join(names)
     with pytest.warns(UnstatedUnitWarning, match=re.escape("No unit is stated for: " + listed)):
         injector = make(model())
-    assert injector.engine.UnstatedUnits() == names
+    assert injector.engine.CheckUnits() == names
 
     with pytest.warns(UnstatedUnitWarning, match=re.escape(listed)):
         weighter = siren.Weighter(injector)
@@ -438,10 +438,10 @@ def test_the_total_and_the_differential_unit_are_stated_separately():
 
     with pytest.warns(UnstatedUnitWarning):
         scattering = _injector_scattering_with(OnlyTotal()).engine
-    assert scattering.UnstatedUnits() == ["the differential cross section of NuMu (OnlyTotal)"]
+    assert scattering.CheckUnits() == ["the differential cross section of NuMu (OnlyTotal)"]
     with pytest.warns(UnstatedUnitWarning):
         decay = _injector_decaying_with(OnlyDifferential()).engine
-    assert decay.UnstatedUnits() == ["the decay width of N4 (OnlyDifferential)"]
+    assert decay.CheckUnits() == ["the decay width of N4 (OnlyDifferential)"]
 
 
 @pytest.mark.parametrize("make, model", [
@@ -452,7 +452,7 @@ def test_a_model_with_stated_units_does_not_warn(make, model):
     with warnings.catch_warnings():
         warnings.simplefilter("error", UnstatedUnitWarning)
         injector = make(model())
-        assert injector.engine.UnstatedUnits() == []
+        assert injector.engine.CheckUnits() == []
         assert siren.Weighter(injector).weight_unit.unstated == []
 
 
@@ -494,7 +494,7 @@ def test_a_model_in_another_unit_is_refused(make, base, attribute, unit, expecte
 def test_the_differential_unit_follows_the_measure(measure, unit):
     Stated = type("Stated", (_ScatteringWithUnits,),
                   {"measure": measure, "differential_cross_section_unit": unit})
-    assert _injector_scattering_with(Stated()).engine.UnstatedUnits() == []
+    assert _injector_scattering_with(Stated()).engine.CheckUnits() == []
 
     PerMeV2 = type("PerMeV2", (_ScatteringWithUnits,),
                    {"measure": measure, "differential_cross_section_unit": "cm^2 MeV^-2"})
@@ -507,7 +507,7 @@ def test_a_model_without_a_measure_states_a_differential_unit_in_the_units_of_si
     # the stated unit is cm^2 times units it works in.
     PerGeV = type("PerGeV", (_ScatteringWithUnits,),
                   {"measure": None, "differential_cross_section_unit": "cm^2 GeV^-1"})
-    assert _injector_scattering_with(PerGeV()).engine.UnstatedUnits() == []
+    assert _injector_scattering_with(PerGeV()).engine.CheckUnits() == []
 
     PerMeV = type("PerMeV", (_ScatteringWithUnits,),
                   {"measure": None, "differential_cross_section_unit": "cm^2 MeV^-1"})

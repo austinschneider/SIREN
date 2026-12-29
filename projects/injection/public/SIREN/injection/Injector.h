@@ -287,10 +287,10 @@ public:
         return progress;
     }
     bool Finished() const;
-    // Returns the names of the densities, cross sections and decay widths
-    // that state no unit. Throws ConfigurationError for a stated unit that
-    // SIREN does not work in.
-    std::vector<std::string> UnstatedUnits() const;
+    // Checks the units that the distributions and the models state. Throws
+    // ConfigurationError for a unit that SIREN does not work in. Returns the
+    // names of the densities, cross sections and decay widths without a unit.
+    std::vector<std::string> CheckUnits() const;
     // The divisor of the weight. Throws for an incomplete plan of events.
     unsigned int TotalAttempts() const;
     std::uint64_t RunID() const { return run_number_.id; }

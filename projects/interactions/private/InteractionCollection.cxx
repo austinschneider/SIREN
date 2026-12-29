@@ -138,7 +138,7 @@ void InteractionCollection::InitializeParentDecayWidth() {
     }
 }
 
-std::vector<std::string> InteractionCollection::UnstatedUnits() const {
+std::vector<std::string> InteractionCollection::CheckUnits() const {
     using siren::dataclasses::PhaseSpaceMeasure;
     using siren::utilities::Unit;
 

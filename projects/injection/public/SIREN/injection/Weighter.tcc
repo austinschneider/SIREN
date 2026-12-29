@@ -199,7 +199,7 @@ void ProcessWeighter<ProcessType>::FindUnits() {
     for(auto const & interactions : {phys_process->GetInteractions(), inj_process->GetInteractions()}) {
         if(!interactions)
             continue;
-        for(std::string const & name : interactions->UnstatedUnits())
+        for(std::string const & name : interactions->CheckUnits())
             siren::utilities::AppendUnique(unstated_units, name);
     }
 }
