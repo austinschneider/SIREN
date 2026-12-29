@@ -8,7 +8,6 @@ import math
 import os
 
 import siren
-from siren._util import SaveEvents
 
 ATTEMPTS = 20_000
 SEED = 1
@@ -93,8 +92,8 @@ def main():
 
     # 6. Write the events, also as HepMC3 (NuHepMC), and store the tables.
     os.makedirs(os.path.dirname(OUTPUT), exist_ok=True)
-    SaveEvents(trees, weighter, fid_vol=fiducial_volume, output_filename=OUTPUT,
-               save_hepmc3=True)
+    siren.save_events(trees, weighter, fid_vol=fiducial_volume, output_filename=OUTPUT,
+                      save_hepmc3=True)
     siren.resources.processes.DarkNewsTables.SaveDarkNewsProcesses(
         table_dir, upscattering, upscattering_keys, decays, decay_keys)
 

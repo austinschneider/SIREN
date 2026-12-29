@@ -9,7 +9,6 @@ calculates tables for about 50 nuclei, which takes several minutes.
 import os
 
 import siren
-from siren._util import SaveEvents
 
 ATTEMPTS = 100_000
 SEED = 1
@@ -93,7 +92,7 @@ def main():
 
     # 7. Write the events and store the tables.
     os.makedirs(os.path.dirname(OUTPUT), exist_ok=True)
-    SaveEvents(trees, weighter, fid_vol=fiducial_volume, output_filename=OUTPUT)
+    siren.save_events(trees, weighter, fid_vol=fiducial_volume, output_filename=OUTPUT)
     siren.resources.processes.DarkNewsTables.SaveDarkNewsProcesses(
         table_dir, upscattering, upscattering_keys, decays, decay_keys)
 

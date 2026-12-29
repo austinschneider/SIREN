@@ -255,7 +255,7 @@ table holds for one detector position and one beam configuration.
 To see where the area enters, print the factors of one weight:
 
 ```python
-print(weighter.engine.EventWeightWithBreakdown(trees[0]))
+print(weighter.breakdown(trees[0]))
 ```
 
 For the first event of the script above, this prints:

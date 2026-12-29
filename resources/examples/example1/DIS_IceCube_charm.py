@@ -9,7 +9,6 @@ import math
 import os
 
 import siren
-from siren._util import SaveEvents
 
 ATTEMPTS = 10_000
 SEED = 1
@@ -106,8 +105,8 @@ def main():
 
     # 6. Write the events and their weights.
     os.makedirs(os.path.dirname(OUTPUT), exist_ok=True)
-    SaveEvents(trees, weighter, fid_vol=siren.utilities.get_fiducial_volume("IceCube"),
-               output_filename=OUTPUT)
+    siren.save_events(trees, weighter, fid_vol=siren.utilities.get_fiducial_volume("IceCube"),
+                      output_filename=OUTPUT)
 
 
 if __name__ == "__main__":

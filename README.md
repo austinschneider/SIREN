@@ -169,8 +169,7 @@ With HepMC3 >= 3.3 available at build time, SIREN can export weighted events
 using the NuHepMC conventions:
 
 ```python
-from siren._util import SaveEvents
-SaveEvents(events, weighter, gen_times, output_filename="my_output", save_hepmc3=True)
+siren.save_events(events, weighter, output_filename="my_output", save_hepmc3=True)
 ```
 
 Add `hepmc3_gzip=True` for compressed output. The [HepMC3 guide](https://github.com/Harvard-Neutrino/SIREN/blob/main/docs/hepmc3.md)

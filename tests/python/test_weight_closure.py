@@ -275,11 +275,11 @@ def test_save_events_skips_empty_trees(double_scatter, tmp_path):
     assert 0 < len(kept) < len(subset)
 
     output = str(tmp_path / "events")
-    siren._util.SaveEvents(
+    siren.save_events(
         subset, weighter, save_hdf5=False, save_parquet=False,
         save_siren_events=True, injector=injector, output_filename=output)
 
-    assert len(dc.LoadInteractionTrees(output)) == len(kept)
+    assert len(siren.load_events(output)) == len(kept)
 
 
 def test_weight_divides_by_the_planned_attempts(detector):

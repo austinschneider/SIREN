@@ -1099,6 +1099,32 @@ def SaveEvents(events,
                fid_vol=None,
                injector=None,
                output_filename=None):
+    """Write events to files, with their weights if a weighter is given.
+
+    Each file is named `output_filename` and an extension: ``.siren_events``
+    holds the trees, which LoadEvents reads; ``.hdf5`` and ``.parquet`` hold
+    tables of the vertices and particles of each event with its weight; and
+    ``.hepmc3`` holds the events in the HepMC3 format. The empty trees of failed
+    attempts are not written. Also available as ``siren.save_events``.
+
+    Args:
+        events: The InteractionTree objects.
+        weighter: A Weighter, or a function of a tree, for the weights.
+            Without it the tables hold the weights that the trees carry, or 0.
+        gen_times: The seconds that each event took to generate. Default: zeros.
+        save_hdf5, save_parquet, save_siren_events, save_hepmc3: Which files
+            to write.
+        hepmc3_weights: Where the weights in the trees and in the HepMC3 file
+            come from; docs/hepmc3.md lists the choices.
+        hepmc3_gzip: Whether to compress the HepMC3 file.
+        fid_vol: A geometry. The column ``in_fiducial`` of the tables states
+            which vertices lie inside it.
+        injector: The injector of the events. Its numbers of attempts and of
+            events are written to the HepMC3 file.
+        output_filename: The name of the files, without an extension.
+    """
+    # The C++ injector of a siren.Injector holds the counters.
+    injector = getattr(injector, "engine", injector)
 
     # An omitted gen_times must not crash the per-event loop below (which
     # unconditionally indexes it) after files have already been written;
@@ -1235,8 +1261,13 @@ def SaveEvents(events,
     if save_parquet:
         ak.to_parquet(ak_array,output_filename+".parquet")
 
-# Load events from the custom SIREN event format
 def LoadEvents(filename):
+    """Return the trees of a file written by SaveEvents.
+
+    `filename` is the `output_filename` that SaveEvents was given: the name
+    of the ``.siren_events`` file without the extension. Also available as
+    ``siren.load_events``.
+    """
     return _dataclasses.LoadInteractionTrees(filename)
 
 

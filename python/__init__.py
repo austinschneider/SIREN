@@ -36,6 +36,11 @@ utilities.load_flux = _util.load_flux
 utilities.load_detector = _util.load_detector
 utilities.load_processes = _util.load_processes
 utilities.get_fiducial_volume = _util.get_fiducial_volume
+utilities.save_events = _util.SaveEvents
+utilities.load_events = _util.LoadEvents
+utilities.load_events_from_hepmc3 = _util.LoadEventsFromHepMC3
+utilities.convert_siren_events_to_hepmc3 = _util.convert_siren_events_to_hepmc3
+utilities.combine_and_export_hepmc3 = _util.combine_and_export_hepmc3
 
 # Override the Injector with the python wrapper
 injection._Injector = injection.Injector
@@ -137,3 +142,6 @@ PropagatedFromCreation = injection.VertexWeightingMode.PropagatedFromCreation
 load_flux = _util.load_flux
 load_detector = _util.load_detector
 load_processes = _util.load_processes
+# Events as files. siren.save and siren.load are for injectors and weighters.
+save_events = _util.SaveEvents
+load_events = _util.LoadEvents
