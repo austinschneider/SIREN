@@ -83,7 +83,7 @@ class InjectionReport:
 
     Attributes:
         attempts: The number of attempts made.
-        successes: The number of attempts that gave an event.
+        events: The number of attempts that gave an event.
         by_vertex: A list of FailureCount, the largest count first. A saved
             injector does not keep the causes, so after siren.load the list
             holds only the failures made since.
@@ -91,18 +91,18 @@ class InjectionReport:
             it got. It can be empty.
     """
 
-    __slots__ = ("attempts", "successes", "by_vertex", "last_failed_tree")
+    __slots__ = ("attempts", "events", "by_vertex", "last_failed_tree")
 
-    def __init__(self, attempts: int, successes: int,
+    def __init__(self, attempts: int, events: int,
                  by_vertex: List[FailureCount],
                  last_failed_tree=None):
         self.attempts = attempts
-        self.successes = successes
+        self.events = events
         self.by_vertex = list(by_vertex)
         self.last_failed_tree = last_failed_tree
 
     @classmethod
-    def from_ledger(cls, ledger, *, attempts: int, successes: int,
+    def from_ledger(cls, ledger, *, attempts: int, events: int,
                     last_failed_tree=None) -> "InjectionReport":
         """Build a report from a C++ FailureLedger.
 
@@ -112,19 +112,19 @@ class InjectionReport:
         by_vertex = [FailureCount(depth, pdg, reason, count, exemplar)
                      for (depth, pdg, reason), (count, exemplar) in ledger.entries().items()]
         by_vertex.sort(key=lambda failure: failure.count, reverse=True)
-        return cls(attempts, successes, by_vertex, last_failed_tree)
+        return cls(attempts, events, by_vertex, last_failed_tree)
 
     @property
     def failures(self) -> int:
         """The number of failed attempts, with or without a recorded cause."""
-        return self.attempts - self.successes
+        return self.attempts - self.events
 
     @property
     def efficiency(self) -> float:
         """The fraction of attempts that gave an event; NaN without attempts."""
         if self.attempts <= 0:
             return float("nan")
-        return self.successes / self.attempts
+        return self.events / self.attempts
 
     def dominant(self) -> Optional[FailureCount]:
         """Return the FailureCount with the most failed attempts, or None."""
@@ -134,8 +134,8 @@ class InjectionReport:
 
     def __str__(self):
         efficiency = self.efficiency
-        lines = ["InjectionReport: {}/{} succeeded (efficiency {})".format(
-            self.successes, self.attempts,
+        lines = ["InjectionReport: {} events from {} attempts (efficiency {})".format(
+            self.events, self.attempts,
             "{:.1%}".format(efficiency) if math.isfinite(efficiency) else "n/a")]
         if not self.failures:
             lines.append("  no failures")

@@ -149,7 +149,7 @@ def test_on_shortfall_raise():
     with pytest.raises(siren.errors.InjectionShortfall) as exc:
         list(inj.generate(on_shortfall="raise"))
     assert exc.value.report is not None
-    assert exc.value.report.successes == 0
+    assert exc.value.report.events == 0
     assert inj.progress.finished
 
 
@@ -172,7 +172,7 @@ def test_a_partial_shortfall_warns_after_the_last_event():
     with pytest.warns(siren.errors.InjectionShortfallWarning) as record:
         assert list(loop) == []
     assert len(events) == 2
-    assert record[0].message.report.successes == 2
+    assert record[0].message.report.events == 2
     assert (inj.progress.attempts, inj.progress.events, inj.progress.finished) == (4, 2, True)
 
 
@@ -315,7 +315,8 @@ def test_a_loaded_injector_counts_the_failures_whose_cause_it_does_not_keep():
     list(inj.generate(on_shortfall="ignore"))
     assert inj.report().failures == 10
     report = pickle.loads(pickle.dumps(inj)).report()
-    assert (report.attempts, report.successes, report.failures) == (10, 0, 10)
+    assert (report.attempts, report.events, report.failures) == (10, 0, 10)
+    assert str(report).startswith("InjectionReport: 0 events from 10 attempts")
     assert report.by_vertex == []
     assert "10 failures have no recorded cause" in str(report)
 

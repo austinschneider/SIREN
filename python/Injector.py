@@ -342,7 +342,7 @@ class Injector:
         progress = self.__injector.Progress()
         return InjectionReport.from_ledger(
             self.__injector.GetFailureLedger(),
-            attempts=progress.attempts, successes=progress.events,
+            attempts=progress.attempts, events=progress.events,
             last_failed_tree=self.__injector.GetLastFailedTree())
 
     # ------------------------------------------------------------------ #
