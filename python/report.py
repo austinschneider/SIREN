@@ -1,8 +1,12 @@
-"""InjectionReport: the attempts of an injector and its failures by cause.
+"""InjectionReport and WeightBreakdown: what an injector and a weight are made of.
 
-``Injector.report()`` returns one. GenerationFailure and InjectionShortfall
-carry one. The numbers come from the record that the C++ injector keeps of
-its failed attempts.
+``Injector.report()`` returns an InjectionReport: the attempts of the injector
+and its failures by cause. GenerationFailure and InjectionShortfall carry one.
+The numbers come from the record that the C++ injector keeps of its failed
+attempts.
+
+``Weighter.explain(tree)`` returns a WeightBreakdown: the weight of one event
+and its factors.
 """
 
 from __future__ import annotations
@@ -155,3 +159,48 @@ class InjectionReport:
             lines.append("  dominant: {} ({}x) -- {}".format(
                 dominant.reason_name, dominant.count, dominant.hint))
         return "\n".join(lines)
+
+
+class WeightBreakdown:
+    """The weight of one event and its factors. ``Weighter.explain`` returns one.
+
+    Attributes:
+        total: The weight, as ``weighter(tree)`` returns it. NaN where
+            ``weighter(tree)`` raises WeightCalculationError.
+        base_total: The weight before ``event_factor``.
+        event_factor: The product of the event factors of the weighter. None
+            if it has none, or if they were not evaluated because
+            ``base_total`` is NaN.
+        flags: Why ``total`` is NaN although ``base_total`` is not: an event
+            factor that is not usable. The flags of a vertex are in ``vertices``.
+        unit: The unit of ``base_total``, as a ``siren.injection.WeightUnit``.
+            ``event_factor`` is not included.
+        vertices: The factors of each vertex, for each injector.
+
+    ``print(breakdown)`` gives these as a table.
+    """
+
+    __slots__ = ("total", "base_total", "event_factor", "flags", "unit", "vertices", "_table")
+
+    def __init__(self, engine_breakdown):
+        """Take the EventWeightBreakdown of the C++ weighter, which has no event factor."""
+        self.total = self.base_total = engine_breakdown.total
+        self.event_factor = None
+        self.flags = []
+        self.unit = engine_breakdown.unit
+        self.vertices = list(engine_breakdown.vertices)
+        self._table = str(engine_breakdown)
+
+    def __str__(self):
+        if self.event_factor is None and not self.flags:
+            return self._table
+        # The first line of the table is the weight before event_factor.
+        _, rest = self._table.split("\n", 1)
+        lines = ["Event weight = %g" % self.total]
+        if self.event_factor is None:
+            lines.append("  weight before event_factor = %g" % self.base_total)
+        else:
+            lines.append("  event_factor = %g, weight before it = %g"
+                         % (self.event_factor, self.base_total))
+        lines.extend("  flag: " + flag for flag in self.flags)
+        return "\n".join(lines) + "\n" + rest

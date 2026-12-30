@@ -68,6 +68,58 @@ def test_invalid_factor_is_not_hidden_by_zero_physical_weight(cascade, factor):
 
 
 
+def test_explain_gives_the_weight_with_its_event_factors(cascade):
+    inj, trees = cascade
+    base = injection.Weighter(inj)
+    weighted = injection.Weighter(inj, event_factor=[_Factor(0.5), _Factor(3.0)])
+    for tree in trees:
+        plain, breakdown = base.explain(tree), weighted.explain(tree)
+        # Without a factor the breakdown is that of the C++ weighter.
+        assert plain.total == plain.base_total == base(tree)
+        assert plain.event_factor is None and plain.flags == []
+        assert str(plain) == str(base.engine.EventWeightWithBreakdown(tree))
+        assert breakdown.total == weighted(tree)
+        assert breakdown.base_total == base(tree)
+        assert breakdown.event_factor == 1.5
+        assert len(breakdown.vertices) == len(plain.vertices) > 0
+    lines = str(breakdown).splitlines()
+    assert lines[0] == "Event weight = %g" % breakdown.total
+    assert lines[1] == "  event_factor = 1.5, weight before it = %g" % breakdown.base_total
+    assert lines[2:] == str(plain).splitlines()[1:]
+
+
+def test_explain_flags_an_event_factor_that_is_not_usable(cascade):
+    inj, trees = cascade
+    weighted = injection.Weighter(inj, event_factor=lambda tree: -1.0)
+    with pytest.raises(WeightCalculationError, match="event factor"):
+        weighted(trees[0])
+    breakdown = weighted.explain(trees[0])
+    assert math.isnan(breakdown.total) and breakdown.event_factor is None
+    assert breakdown.base_total == injection.Weighter(inj)(trees[0])
+    assert len(breakdown.flags) == 1 and "event factor" in breakdown.flags[0]
+    assert str(breakdown).splitlines()[:3] == [
+        "Event weight = nan",
+        "  weight before event_factor = %g" % breakdown.base_total,
+        "  flag: " + breakdown.flags[0]]
+
+    # An error that the factor raises itself is not caught.
+    def broken(tree):
+        raise KeyError("missing")
+
+    weighted.event_factor = broken
+    with pytest.raises(KeyError):
+        weighted.explain(trees[0])
+
+
+def test_explain_does_not_ask_the_event_factor_about_a_tree_without_a_weight(cascade):
+    inj, _ = cascade
+    factor = _Factor(2.0)
+    weighted = injection.Weighter(inj, event_factor=factor)
+    breakdown = weighted.explain(siren.dataclasses.InteractionTree())
+    assert math.isnan(breakdown.total) and math.isnan(breakdown.base_total)
+    assert breakdown.event_factor is None and factor.calls == []
+
+
 def test_a_list_of_factors_multiplies_the_weight_by_each(cascade):
     inj, trees = cascade
     base = injection.Weighter(inj).weight_all(trees)

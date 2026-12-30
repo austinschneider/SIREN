@@ -230,16 +230,18 @@ on their own side, even if they are equal.
 ## Inspecting a weight
 
 `weighter.explain(event)` returns the weight together with the factors of
-every vertex, before any `event_factor`. Printing the result gives a table of
-those factors with their units and measures:
+every vertex. Printing the result gives a table of those factors with their
+units and measures:
 
 ```python
 print(weighter.explain(event))
 ```
 
-Where `weighter(event)` would raise an error, the result reports a total of
-NaN and marks the vertex and the cause. The C++ weighter has the same
-function under the name `EventWeightWithBreakdown`.
+`total` is the weight that `weighter(event)` returns. With an `event_factor`,
+`base_total` is the weight before it and `event_factor` the product of the
+factors. Where `weighter(event)` would raise a `WeightCalculationError`,
+`total` is NaN and the result marks the vertex and the cause. The C++ weighter
+has `EventWeightWithBreakdown`, which gives the same without `event_factor`.
 
 The errors named on this page are listed in
 [generation and weighting errors](errors.md).

@@ -4,6 +4,7 @@ from . import interactions as _interactions
 from . import injection as _injection
 from . import particles as _particles
 from . import errors as _errors
+from . import report as _report
 from .Injector import Injector as _PyInjector, _copy_state, _models
 from .errors import ConfigurationError
 from ._validation import (
@@ -73,11 +74,11 @@ class Weighter:
     injectors state the generation side. The physical side, which is the flux
     and the interaction models of nature, is stated at this object.
 
-    ``weighter(tree)`` includes the optional ``event_factor``.
-    ``explain(tree)`` gives all factors of the weight before
-    ``event_factor``, and ``interaction_probabilities`` and
-    ``survival_probabilities`` give single factors for one injector.
-    ``engine`` is the C++ weighter, which does not apply ``event_factor``.
+    ``weighter(tree)`` includes the optional ``event_factor``, and
+    ``explain(tree)`` gives that weight with all of its factors.
+    ``interaction_probabilities`` and ``survival_probabilities`` give single
+    factors for one injector. ``engine`` is the C++ weighter, which does not
+    apply ``event_factor``.
     """
 
     # Defaults for a pickle that has no event_factor.
@@ -369,10 +370,17 @@ class Weighter:
             The weight, as a float.
         """
         weight = _checked_weight(self.engine.EventWeight(interaction_tree), "event weight")
+        return self._times_event_factors(weight, interaction_tree)[0]
+
+    def _times_event_factors(self, weight, interaction_tree):
+        """Return the weight times each event factor, and the product of the factors."""
+        product = 1.0
         for function in self.__event_factors:
-            weight *= _checked_weight(function(interaction_tree), "event factor")
+            factor = _checked_weight(function(interaction_tree), "event factor")
+            weight *= factor
+            product *= factor
         # The product of finite numbers can still overflow.
-        return _checked_weight(weight, "event weight times event factor")
+        return _checked_weight(weight, "event weight times event factor"), product
 
     def event_weight(self, interaction_tree: InteractionTree) -> float:
         """Calculate the weight of an event; the same as ``weighter(tree)``."""
@@ -404,16 +412,28 @@ class Weighter:
                 raise error from exc
         return np.array(weights, dtype=float)
 
-    def explain(self, interaction_tree: InteractionTree) -> _injection.EventWeightBreakdown:
-        """Return the factors of the weight of an event, before ``event_factor``.
+    def explain(self, interaction_tree: InteractionTree) -> _report.WeightBreakdown:
+        """Return the weight of an event with its factors.
 
         ``print(weighter.explain(tree))`` gives a table: for each injector and
         each vertex, the generation and the physical densities with their units.
-        ``total`` is the weight without ``event_factor``, ``unit`` its unit, and
-        ``vertices`` the factors of each vertex. Where ``weighter(tree)`` would
-        raise, ``total`` is NaN and ``flags`` of the vertex names the cause.
+        ``total`` is the weight that ``weighter(tree)`` returns, ``base_total``
+        the weight before ``event_factor``, and ``vertices`` the factors of each
+        vertex. Where ``weighter(tree)`` would raise WeightCalculationError,
+        ``total`` is NaN, and the flags of a vertex or of the breakdown name
+        the cause. An error that an event factor raises itself is not caught.
         """
-        return self.engine.EventWeightWithBreakdown(interaction_tree)
+        breakdown = _report.WeightBreakdown(
+            self.engine.EventWeightWithBreakdown(interaction_tree))
+        # An event factor is evaluated for a weight of zero, as in weighter(tree).
+        if self.__event_factors and not math.isnan(breakdown.base_total):
+            try:
+                breakdown.total, breakdown.event_factor = self._times_event_factors(
+                    breakdown.base_total, interaction_tree)
+            except _utilities.WeightCalculationError as error:
+                breakdown.total = math.nan
+                breakdown.flags.append(str(error))
+        return breakdown
 
     def interaction_probabilities(self, interaction_tree: InteractionTree, i_inj: int = 0) -> List[float]:
         """Return the probability to interact in the injection region, for each vertex.
