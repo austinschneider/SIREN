@@ -155,7 +155,7 @@ contains this factor for the path before the injection bounds. See
 
 If this survival, or the weight that contains it, is below the smallest
 double-precision number, the weight of the event is zero.
-`weighter.breakdown(event)` marks such an event in the `flags` of the vertex.
+`weighter.explain(event)` marks such an event in the `flags` of the vertex.
 
 ## Saving and loading
 

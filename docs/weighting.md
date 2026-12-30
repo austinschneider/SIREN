@@ -71,7 +71,7 @@ between the bounds.
 
 Beyond about 708 lengths, `exp(-d / L)` is below the smallest double. A little
 before that, the weight itself can fall below the smallest double. In both
-cases the weight of the event is zero. `weighter.breakdown(event)` marks the
+cases the weight of the event is zero. `weighter.explain(event)` marks the
 event in the `flags` of the vertex.
 
 The two modes differ only if the creation point lies before the first
@@ -229,15 +229,15 @@ on their own side, even if they are equal.
 
 ## Inspecting a weight
 
-`weighter.breakdown(event)` returns the weight together with the factors of
+`weighter.explain(event)` returns the weight together with the factors of
 every vertex, before any `event_factor`. Printing the result gives a table of
 those factors with their units and measures:
 
 ```python
-print(weighter.breakdown(event))
+print(weighter.explain(event))
 ```
 
-Where `weighter(event)` would raise an error, the breakdown reports a total of
+Where `weighter(event)` would raise an error, the result reports a total of
 NaN and marks the vertex and the cause. The C++ weighter has the same
 function under the name `EventWeightWithBreakdown`.
 

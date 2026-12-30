@@ -74,7 +74,7 @@ class Weighter:
     and the interaction models of nature, is stated at this object.
 
     ``weighter(tree)`` includes the optional ``event_factor``.
-    ``breakdown(tree)`` gives all factors of the weight before
+    ``explain(tree)`` gives all factors of the weight before
     ``event_factor``, and ``interaction_probabilities`` and
     ``survival_probabilities`` give single factors for one injector.
     ``engine`` is the C++ weighter, which does not apply ``event_factor``.
@@ -404,10 +404,10 @@ class Weighter:
                 raise error from exc
         return np.array(weights, dtype=float)
 
-    def breakdown(self, interaction_tree: InteractionTree) -> _injection.EventWeightBreakdown:
+    def explain(self, interaction_tree: InteractionTree) -> _injection.EventWeightBreakdown:
         """Return the factors of the weight of an event, before ``event_factor``.
 
-        ``print(weighter.breakdown(tree))`` gives a table: for each injector and
+        ``print(weighter.explain(tree))`` gives a table: for each injector and
         each vertex, the generation and the physical densities with their units.
         ``total`` is the weight without ``event_factor``, ``unit`` its unit, and
         ``vertices`` the factors of each vertex. Where ``weighter(tree)`` would

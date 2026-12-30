@@ -176,7 +176,7 @@ def test_a_normalization_without_a_unit_warns_and_is_named():
     assert str(unit) == ("1" + _MODEL_UNITS
                          + "; no unit is stated for the normalization of NormalizationConstant")
     tree = list(weighter.injectors[0].generate(on_shortfall="raise"))[0]
-    lines = str(weighter.breakdown(tree)).splitlines()
+    lines = str(weighter.explain(tree)).splitlines()
     assert lines[3] == "No unit is stated for: the normalization of NormalizationConstant"
 
 
@@ -220,7 +220,7 @@ def test_the_breakdown_prints_the_units():
     trees = list(injector.generate(on_shortfall="raise"))
     weighter = siren.Weighter(
         injector, physical_distributions=_flux(d.NormalizationConstant(3.0, unit="m^-2")))
-    breakdown = weighter.breakdown(trees[0])
+    breakdown = weighter.explain(trees[0])
     assert breakdown.unit.unit == "m^-2"
     assert breakdown.unit.unstated == [] and breakdown.unit.notes == []
     lines = str(breakdown).splitlines()
@@ -243,7 +243,7 @@ def test_the_breakdown_marks_a_unit_that_is_not_stated():
     with pytest.warns(UnstatedUnitWarning):
         weighter = siren.Weighter(
             injector, physical_distributions=_flux(d.NormalizationConstant(3.0)))
-    text = str(weighter.breakdown(trees[0]))
+    text = str(weighter.explain(trees[0]))
     [line] = [line for line in text.splitlines()
               if line.strip().startswith("normalization of the physical distributions")]
     assert line.endswith("[unit not stated]")
