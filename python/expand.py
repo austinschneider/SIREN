@@ -11,10 +11,11 @@ rule of its parent matches it. ``expand=[]`` continues no daughter.
 An Injector takes ``expand`` rules or a ``stopping_condition(tree, parent, i)``
 function, not both.
 
-The Injector describes each Vertex by a ``VertexSpec``, the primary first.
-``check_expansion`` refuses rules that cannot work. ``compile_expansion`` turns
-the rules into the stopping condition of the injector, a
-``siren.injection.SecondaryExpansion``, which an injector file can hold.
+The rest of this module is for the Injector. It describes each Vertex by a
+``_VertexSpec``, the primary first. ``_check_expansion`` refuses rules that
+cannot work. ``_compile_expansion`` turns the rules into the stopping condition
+of the injector, a ``siren.injection.SecondaryExpansion``, which an injector
+file can hold.
 """
 
 from collections import namedtuple
@@ -24,13 +25,7 @@ from . import injection as _injection
 from . import particles as _particles
 from .errors import ConfigurationError
 
-__all__ = [
-    "child",
-    "depth_below",
-    "check_expansion",
-    "compile_expansion",
-    "VertexSpec",
-]
+__all__ = ["child", "depth_below"]
 
 
 # What the expansion needs to know about one Vertex.
@@ -39,8 +34,8 @@ __all__ = [
 #   secondary_signatures: the daughter types of each signature that the Vertex
 #       generates, in the order of the signature.
 #   expand_given: False if the user gave no `expand` and the rules are the default.
-VertexSpec = namedtuple(
-    "VertexSpec", ["particle", "expand", "secondary_signatures", "expand_given"],
+_VertexSpec = namedtuple(
+    "_VertexSpec", ["particle", "expand", "secondary_signatures", "expand_given"],
     defaults=[True])
 
 
@@ -104,10 +99,10 @@ def depth_below(n):
     return _DepthBelowRule(n)
 
 
-def check_expansion(vertices):
+def _check_expansion(vertices):
     """Raise ConfigurationError for expand rules that cannot work.
 
-    `vertices` are VertexSpec records, the primary first, with at most one
+    `vertices` are _VertexSpec records, the primary first, with at most one
     secondary Vertex per particle type. A Vertex without
     `expand` arrives here with one child() rule per daughter that has a Vertex.
     """
@@ -183,11 +178,11 @@ def check_expansion(vertices):
                 pending.extend(children.get(ptype, ()))
 
 
-def compile_expansion(vertices):
+def _compile_expansion(vertices):
     """Return the stopping condition of the injector for the rules of `vertices`.
 
-    `vertices` are VertexSpec records, the primary first, which
-    check_expansion has accepted. The result is called as (tree, parent, i)
+    `vertices` are _VertexSpec records, the primary first, which
+    _check_expansion has accepted. The result is called as (tree, parent, i)
     and returns True if daughter i of parent ends.
     """
     Rule = _injection.SecondaryExpansion.Rule

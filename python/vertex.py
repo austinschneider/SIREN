@@ -176,8 +176,8 @@ class Vertex:
                 pairs.append((model, signature))
         return pairs
 
-    def as_vertex_spec(self, secondary_particles=()):
-        """Return the expand.VertexSpec of this Vertex, for expand.compile_expansion.
+    def _as_vertex_spec(self, secondary_particles=()):
+        """Return what the expand rules need to know about this Vertex.
 
         `secondary_particles` are the particle types that have a secondary
         Vertex. Without `expand`, each daughter type among them continues.
@@ -192,11 +192,11 @@ class Vertex:
                     if daughter in secondary_particles and daughter not in daughters:
                         daughters.append(daughter)
             expand = tuple(_expand.child(daughter) for daughter in daughters)
-        return _expand.VertexSpec(
+        return _expand._VertexSpec(
             particle=self._resolved_particle, expand=expand, secondary_signatures=signatures,
             expand_given=self.expand is not None)
 
-    def compile(self, *, is_primary, detector=None):
+    def _compile(self, *, is_primary, detector=None):
         """Build the C++ injection process of this Vertex.
 
         Args:

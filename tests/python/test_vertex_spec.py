@@ -1,4 +1,4 @@
-"""Vertex.compile() parity with hand-built processes.
+"""Vertex._compile() parity with hand-built processes.
 
 All tests are data-free: no detector model, no data files. Anything that
 genuinely needs one is skipped with pytest.skip.
@@ -98,19 +98,19 @@ class _KeepAliveCrossSection(siren.interactions.CrossSection):
 
 
 # ------------------------------------------------------------------ #
-#  Vertex.compile() parity with a hand-built process                   #
+#  Vertex._compile() parity with a hand-built process                  #
 # ------------------------------------------------------------------ #
 
 class TestVertexCompileParity:
 
     def test_primary_process_fields_match_hand_built(self):
-        """Vertex.compile(is_primary=True) matches a hand-built PrimaryInjectionProcess."""
+        """Vertex._compile(is_primary=True) matches a hand-built PrimaryInjectionProcess."""
         xs = _dummy_xs()
         sig = xs.GetPossibleSignatures()[0]
         dists = [siren.distributions.PrimaryMass(0)]
 
         v = Vertex(sig.primary_type, xs, distributions=dists)
-        proc = v.compile(is_primary=True)
+        proc = v._compile(is_primary=True)
 
         assert isinstance(proc, siren.injection.PrimaryInjectionProcess)
         assert proc.primary_type == sig.primary_type
@@ -118,13 +118,13 @@ class TestVertexCompileParity:
         assert list(proc.distributions) == dists
 
     def test_secondary_process_fields_match_hand_built(self):
-        """Vertex.compile(is_primary=False) matches a hand-built SecondaryInjectionProcess."""
+        """Vertex._compile(is_primary=False) matches a hand-built SecondaryInjectionProcess."""
         xs = _dummy_xs()
         sig = xs.GetPossibleSignatures()[0]
         dists = [siren.distributions.SecondaryPhysicalVertexDistribution()]
 
         v = Vertex(sig.primary_type, xs, distributions=dists)
-        proc = v.compile(is_primary=False)
+        proc = v._compile(is_primary=False)
 
         assert isinstance(proc, siren.injection.SecondaryInjectionProcess)
         assert proc.secondary_type == sig.primary_type
@@ -141,7 +141,7 @@ class TestVertexCompileParity:
         # A phase space is registered for each signature sharing this Vertex's
         # primary_type (InteractionCollection resolves by primary_type).
         matching = [s for s in sigs if s.primary_type == sigs[0].primary_type]
-        proc = v.compile(is_primary=True)
+        proc = v._compile(is_primary=True)
         for sig in matching:
             assert proc.HasFinalStateProposal(sig)
             ps = proc.GetFinalStateProposal(sig)
@@ -152,7 +152,7 @@ class TestVertexCompileParity:
         xs = _dummy_xs()
         sig = xs.GetPossibleSignatures()[0]
         v = Vertex(sig.primary_type, xs, distributions=[])
-        proc = v.compile(is_primary=True)
+        proc = v._compile(is_primary=True)
         assert len(proc.GetFinalStateProposals()) == 0
 
     def test_colliding_signature_models_raise(self):
@@ -171,7 +171,7 @@ class TestVertexCompileParity:
                    final_state=proposals.isotropic())
         with pytest.raises(siren.utilities.ConfigurationError,
                            match="produce signature"):
-            v.compile(is_primary=True)
+            v._compile(is_primary=True)
 
     def test_position_is_not_an_argument(self):
         """distributions is the only list of a Vertex."""
@@ -192,7 +192,7 @@ class TestVertexCompileParity:
                 siren.distributions.PointSourcePositionDistribution(
                     siren.math.Vector3D(0, 0, 0), 25.0)]
         v = Vertex(sig.primary_type, xs, distributions=rest)
-        proc = v.compile(is_primary=True)
+        proc = v._compile(is_primary=True)
         first = list(proc.distributions)[0]
         assert isinstance(first, siren.distributions.PrimaryMass)
         assert list(proc.distributions)[1:] == rest
@@ -206,7 +206,7 @@ class TestVertexCompileParity:
                     siren.math.Vector3D(0, 0, 0), 10.0)]
         v = Vertex("VertexSpecHeavy", _dummy_xs(), distributions=rest)
         with pytest.warns(UserWarning, match="0.5 GeV is taken from particles.define"):
-            proc = v.compile(is_primary=True)
+            proc = v._compile(is_primary=True)
         assert list(proc.distributions)[0] == siren.distributions.PrimaryMass(0.5)
 
     def test_final_state_dictionary_names_channels(self):
@@ -218,25 +218,25 @@ class TestVertexCompileParity:
         assert len(signatures) == 3
 
         by_model = Vertex(n4, decay, final_state={decay: proposals.isotropic()})
-        assert set(by_model.compile(is_primary=False).GetFinalStateProposals()) == set(signatures)
+        assert set(by_model._compile(is_primary=False).GetFinalStateProposals()) == set(signatures)
 
         by_signature = Vertex(n4, decay, final_state={signatures[0]: proposals.isotropic()})
-        assert list(by_signature.compile(is_primary=False).GetFinalStateProposals()) == [
+        assert list(by_signature._compile(is_primary=False).GetFinalStateProposals()) == [
             signatures[0]]
 
         twice = Vertex(n4, decay, final_state={
             decay: proposals.isotropic(), signatures[1]: proposals.isotropic()})
         with pytest.raises(ValueError, match="twice"):
-            twice.compile(is_primary=False)
+            twice._compile(is_primary=False)
 
         other = _dummy_xs()
         foreign = Vertex(n4, decay, final_state={other: proposals.isotropic()})
         with pytest.raises(siren.errors.ConfigurationError, match="no generated channel"):
-            foreign.compile(is_primary=False)
+            foreign._compile(is_primary=False)
         foreign = Vertex(n4, decay, final_state={
             other.GetPossibleSignatures()[0]: proposals.isotropic()})
         with pytest.raises(siren.errors.ConfigurationError, match="not a generated channel"):
-            foreign.compile(is_primary=False)
+            foreign._compile(is_primary=False)
 
     def test_unknown_kwarg_raises_type_error(self):
         """A typo'd keyword argument is rejected, not silently ignored."""
@@ -267,7 +267,7 @@ class TestWeightingMode:
         fixed = siren.injection.VertexWeightingMode.Fixed()
 
         v = Vertex(sig.primary_type, xs, distributions=[], weighting=fixed)
-        proc = v.compile(is_primary=True)
+        proc = v._compile(is_primary=True)
 
         assert proc.weighting_mode.compute_interaction_probability == False
         assert proc.weighting_mode.compute_position_probability == False
@@ -277,7 +277,7 @@ class TestWeightingMode:
         xs = _dummy_xs()
         sig = xs.GetPossibleSignatures()[0]
         v = Vertex(sig.primary_type, xs, distributions=[])
-        proc = v.compile(is_primary=True)
+        proc = v._compile(is_primary=True)
         default = siren.injection.VertexWeightingMode.PropagatedFromCreation()
         assert proc.weighting_mode == default
 
@@ -293,7 +293,7 @@ class TestStrongRefs:
         def build():
             xs = _KeepAliveCrossSection()
             v = Vertex(siren.particles.NuMu, xs, distributions=[])
-            proc = v.compile(is_primary=True)
+            proc = v._compile(is_primary=True)
             return v, proc
 
         before = _KeepAliveCrossSection.alive_count
@@ -316,7 +316,7 @@ class TestStrongRefs:
         mix = proposals.isotropic()
 
         v = Vertex(sig.primary_type, xs, distributions=dists, final_state=mix)
-        v.compile(is_primary=True)
+        v._compile(is_primary=True)
         gc.collect()
 
         assert v.interactions == [xs]
@@ -325,13 +325,13 @@ class TestStrongRefs:
 
 
 # ------------------------------------------------------------------ #
-#  as_vertex_spec()                                                    #
+#  _as_vertex_spec()                                                   #
 # ------------------------------------------------------------------ #
 
 class TestVertexSpec:
 
     def test_as_vertex_spec_carries_particle_and_expand(self):
-        """as_vertex_spec() exposes particle and expand for compile_expansion."""
+        """_as_vertex_spec() exposes particle and expand for _compile_expansion."""
         from siren import expand as expand_mod
 
         xs = _dummy_xs()
@@ -339,7 +339,7 @@ class TestVertexSpec:
         rule = expand_mod.child("Nucleon")
 
         v = Vertex(sig.primary_type, xs, distributions=[], expand=(rule,))
-        spec = v.as_vertex_spec()
+        spec = v._as_vertex_spec()
 
         assert spec.particle == sig.primary_type
         assert spec.expand == (rule,)

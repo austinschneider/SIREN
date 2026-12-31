@@ -6,7 +6,7 @@ import pickle
 siren = pytest.importorskip("siren")
 
 from siren import dataclasses as dc
-from siren.expand import child, depth_below, check_expansion, compile_expansion, VertexSpec
+from siren.expand import child, depth_below, _check_expansion, _compile_expansion, _VertexSpec
 from siren.errors import ConfigurationError
 
 PT = dc.ParticleType
@@ -35,9 +35,9 @@ def test_listed_daughter_expands_unlisted_terminates():
     """A daughter named in expand continues; an unlisted daughter prunes."""
     tree, parent = _tree_with_root(PT.N4, [PT.NuLight, PT.Gamma])
     vertices = [
-        VertexSpec(particle=PT.N4, expand=(child("NuLight"),), secondary_signatures=()),
+        _VertexSpec(particle=PT.N4, expand=(child("NuLight"),), secondary_signatures=()),
     ]
-    stopping_condition = compile_expansion(vertices)
+    stopping_condition = _compile_expansion(vertices)
 
     assert stopping_condition(tree, parent, 0) is False
     assert stopping_condition(tree, parent, 1) is True
@@ -51,10 +51,10 @@ def test_child_index_restricts_match():
     """child(index=0) expands only the secondary at position 0."""
     tree, parent = _tree_with_root(PT.NuLight, [PT.NuLight, PT.NuLight])
     vertices = [
-        VertexSpec(particle=PT.NuLight, expand=(child("NuLight", index=0),),
+        _VertexSpec(particle=PT.NuLight, expand=(child("NuLight", index=0),),
                    secondary_signatures=()),
     ]
-    stopping_condition = compile_expansion(vertices)
+    stopping_condition = _compile_expansion(vertices)
 
     assert stopping_condition(tree, parent, 0) is False
     assert stopping_condition(tree, parent, 1) is True
@@ -70,10 +70,10 @@ def test_depth_below_expands_while_shallow():
     assert deep_parent.depth(tree) == 1
 
     vertices = [
-        VertexSpec(particle=PT.N4, expand=(depth_below(1),), secondary_signatures=()),
-        VertexSpec(particle=PT.NuLight, expand=(depth_below(1),), secondary_signatures=()),
+        _VertexSpec(particle=PT.N4, expand=(depth_below(1),), secondary_signatures=()),
+        _VertexSpec(particle=PT.NuLight, expand=(depth_below(1),), secondary_signatures=()),
     ]
-    stopping_condition = compile_expansion(vertices)
+    stopping_condition = _compile_expansion(vertices)
 
     assert stopping_condition(tree, shallow_parent, 0) is False
     assert stopping_condition(tree, deep_parent, 0) is True
@@ -83,9 +83,9 @@ def test_unregistered_parent_type_prunes():
     """A parent whose primary_type has no registered vertex always prunes."""
     tree, parent = _tree_with_root(PT.MuMinus, [PT.NuLight])
     vertices = [
-        VertexSpec(particle=PT.N4, expand=(child("NuLight"),), secondary_signatures=()),
+        _VertexSpec(particle=PT.N4, expand=(child("NuLight"),), secondary_signatures=()),
     ]
-    stopping_condition = compile_expansion(vertices)
+    stopping_condition = _compile_expansion(vertices)
 
     assert stopping_condition(tree, parent, 0) is True
 
@@ -93,31 +93,31 @@ def test_unregistered_parent_type_prunes():
 def test_wiring_error_unregistered_child_target():
     """expand names a particle with no registered Vertex -> ConfigurationError."""
     vertices = [
-        VertexSpec(particle=PT.N4, expand=(child("NuLight"),),
+        _VertexSpec(particle=PT.N4, expand=(child("NuLight"),),
                    secondary_signatures=((PT.NuLight, PT.Gamma),)),
     ]
     with pytest.raises(ConfigurationError, match="no secondary Vertex is registered"):
-        check_expansion(vertices)
+        _check_expansion(vertices)
 
 
 def test_wiring_error_unreachable_vertex():
     """A registered Vertex named by no expand list -> ConfigurationError."""
     vertices = [
-        VertexSpec(particle=PT.N4, expand=(), secondary_signatures=()),
-        VertexSpec(particle=PT.NuLight, expand=(), secondary_signatures=()),
+        _VertexSpec(particle=PT.N4, expand=(), secondary_signatures=()),
+        _VertexSpec(particle=PT.NuLight, expand=(), secondary_signatures=()),
     ]
     with pytest.raises(ConfigurationError, match="unreachable"):
-        check_expansion(vertices)
+        _check_expansion(vertices)
 
 
 def test_empty_expansion_terminates_daughters():
     vertices = [
-        VertexSpec(particle=PT.N4, expand=(),
+        _VertexSpec(particle=PT.N4, expand=(),
                    secondary_signatures=((PT.NuLight, PT.Gamma),)),
     ]
-    check_expansion(vertices)
+    _check_expansion(vertices)
     tree, parent = _tree_with_root(PT.N4, [PT.NuLight, PT.Gamma])
-    stop = compile_expansion(vertices)
+    stop = _compile_expansion(vertices)
     assert all(stop(tree, parent, i) for i in range(2))
 
 
@@ -131,7 +131,7 @@ def test_empty_expansion_terminates_daughters():
 ])
 def test_compiled_rules_end_the_stated_daughters_at_each_depth(rule, ends):
     tree, parent = _tree_with_root(PT.N4, [PT.EMinus, PT.unknown])
-    compiled = compile_expansion([VertexSpec(PT.N4, (rule,), ())])
+    compiled = _compile_expansion([_VertexSpec(PT.N4, (rule,), ())])
     assert compiled == pickle.loads(pickle.dumps(compiled))
     for depth in range(5):
         assert [compiled(tree, parent, i) for i in range(2)] == ends[depth]

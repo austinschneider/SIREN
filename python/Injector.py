@@ -114,19 +114,19 @@ def _build_engine(plan, detector, primary, secondaries, seed, stopping_condition
                 "one vertex per secondary type is allowed".format(str(ptype)))
     condition = stopping_condition
     if condition is None:
-        specs = [vertex.as_vertex_spec(secondary_types) for vertex in vertices]
-        _expand.check_expansion(specs)
+        specs = [vertex._as_vertex_spec(secondary_types) for vertex in vertices]
+        _expand._check_expansion(specs)
         if any(spec.expand for spec in specs):
-            condition = _expand.compile_expansion(specs)
+            condition = _expand._compile_expansion(specs)
     elif any(vertex.expand is not None for vertex in vertices):
         raise ConfigurationError(
             "give expand rules on the Vertex objects or a stopping_condition "
             "function, not both")
 
     # 3. One C++ process per Vertex, then the C++ injector.
-    primary_process = primary.compile(is_primary=True, detector=detector)
+    primary_process = primary._compile(is_primary=True, detector=detector)
     _validation.validate_injection_distributions(list(primary_process.distributions))
-    secondary_processes = [vertex.compile(is_primary=False, detector=detector)
+    secondary_processes = [vertex._compile(is_primary=False, detector=detector)
                            for vertex in secondaries]
     if seed is None:
         random = _utilities.SIREN_random()

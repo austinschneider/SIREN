@@ -4,7 +4,7 @@ import pickle
 import pytest
 import siren
 
-from siren.expand import VertexSpec, check_expansion, child, depth_below
+from siren.expand import _VertexSpec, _check_expansion, child, depth_below
 from test_injector_api import _distributions, _load_ccm_detector
 
 
@@ -109,14 +109,14 @@ def test_cycle_of_two_secondary_vertices_must_be_named_on_both():
     numu, nue = siren.particles.NuMu, siren.particles.NuE
 
     def specs(numu_rules, **numu_options):
-        return [VertexSpec(numu, (child("NuE"),), ((nue,),)),
-                VertexSpec(nue, (child("NuMu"),), ((numu,),)),
-                VertexSpec(numu, numu_rules, ((nue,),), **numu_options)]
+        return [_VertexSpec(numu, (child("NuE"),), ((nue,),)),
+                _VertexSpec(nue, (child("NuMu"),), ((numu,),)),
+                _VertexSpec(numu, numu_rules, ((nue,),), **numu_options)]
 
     with pytest.raises(siren.errors.ConfigurationError, match="without end"):
-        check_expansion(specs((child("NuE"),), expand_given=False))
-    check_expansion(specs((child("NuE"),)))
-    check_expansion(specs((depth_below(4),)))
+        _check_expansion(specs((child("NuE"),), expand_given=False))
+    _check_expansion(specs((child("NuE"),)))
+    _check_expansion(specs((depth_below(4),)))
 
 
 def test_empty_expansion_on_the_primary_leaves_the_secondary_unreachable():
@@ -127,22 +127,22 @@ def test_empty_expansion_on_the_primary_leaves_the_secondary_unreachable():
 def test_named_expansion_requires_an_advertised_daughter():
     pt = siren.particles
     vertices = [
-        VertexSpec(pt.NuMu, (child(pt.N4),), ((pt.NuMu, pt.Nucleon),)),
-        VertexSpec(pt.N4, (), ((pt.NuLight, pt.Gamma),)),
+        _VertexSpec(pt.NuMu, (child(pt.N4),), ((pt.NuMu, pt.Nucleon),)),
+        _VertexSpec(pt.N4, (), ((pt.NuLight, pt.Gamma),)),
     ]
     with pytest.raises(siren.errors.ConfigurationError, match="daughter|produce"):
-        check_expansion(vertices)
+        _check_expansion(vertices)
 
 
 def test_secondary_cycle_must_be_reachable_from_primary():
     pt = siren.particles
     vertices = [
-        VertexSpec(pt.N4, (), ((pt.NuLight, pt.Gamma),)),
-        VertexSpec(pt.NuLight, (child(pt.Gamma),), ((pt.Gamma,),)),
-        VertexSpec(pt.Gamma, (child(pt.NuLight),), ((pt.NuLight,),)),
+        _VertexSpec(pt.N4, (), ((pt.NuLight, pt.Gamma),)),
+        _VertexSpec(pt.NuLight, (child(pt.Gamma),), ((pt.Gamma,),)),
+        _VertexSpec(pt.Gamma, (child(pt.NuLight),), ((pt.NuLight,),)),
     ]
     with pytest.raises(siren.errors.ConfigurationError, match="unreachable"):
-        check_expansion(vertices)
+        _check_expansion(vertices)
 
 
 def test_a_picklable_stopping_condition_survives_the_pickle_of_the_injector():
@@ -154,9 +154,9 @@ def test_a_picklable_stopping_condition_survives_the_pickle_of_the_injector():
 
 @pytest.mark.parametrize("bad", ["NuMu", object()])
 def test_invalid_rule_is_rejected(bad):
-    vertex = VertexSpec(siren.particles.NuMu, (bad,), ())
+    vertex = _VertexSpec(siren.particles.NuMu, (bad,), ())
     with pytest.raises(TypeError, match="rules"):
-        check_expansion([vertex])
+        _check_expansion([vertex])
 
 
 @pytest.mark.parametrize("rules", [
@@ -178,8 +178,8 @@ def test_orphaned_primary_expansion_is_rejected(rules):
 def test_child_index_must_reach_the_declared_secondary(index):
     pt = siren.particles
     vertices = [
-        VertexSpec(pt.N4, (child(pt.NuLight, index=index),), ((pt.NuLight, pt.Gamma),)),
-        VertexSpec(pt.NuLight, (), ((pt.Gamma,),)),
+        _VertexSpec(pt.N4, (child(pt.NuLight, index=index),), ((pt.NuLight, pt.Gamma),)),
+        _VertexSpec(pt.NuLight, (), ((pt.Gamma,),)),
     ]
     with pytest.raises(siren.errors.ConfigurationError, match="unreachable"):
-        check_expansion(vertices)
+        _check_expansion(vertices)
