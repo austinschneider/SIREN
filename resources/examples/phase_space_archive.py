@@ -30,9 +30,9 @@ def main():
     distributions = [
         siren.distributions.PrimaryMass(HNL_MASS),
         siren.distributions.Monoenergetic(HNL_ENERGY),
-        siren.distributions.PrimaryNeutrinoHelicityDistribution(),
+        siren.distributions.PrimaryNeutrinoHelicity(),
         siren.distributions.FixedDirection(Vector3D(0, 0, 1)),
-        siren.distributions.SphereVolumePositionDistribution(siren.geometry.Sphere(1.0, 0.0)),
+        siren.distributions.SphereVolume(siren.geometry.Sphere(1.0, 0.0)),
     ]
     heavy = siren.Vertex(
         "N4",

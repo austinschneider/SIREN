@@ -110,19 +110,28 @@ def darknews_version():
 utilities.darknews_version = darknews_version
 
 
-# Short names in siren.distributions: the long name without
-# "PositionDistribution" or "Distribution", for example ColumnDepth for
-# ColumnDepthPositionDistribution. VertexPositionDistribution keeps its long
-# name only, so that "Vertex" means siren.Vertex.
-for _long_name in dir(distributions):
-    _class = getattr(distributions, _long_name)
-    if not isinstance(_class, type) or _long_name == "VertexPositionDistribution":
-        continue
-    for _suffix in ("PositionDistribution", "Distribution"):
-        if _long_name.endswith(_suffix) and _long_name != _suffix:
-            setattr(distributions, _long_name[:-len(_suffix)], _class)
-            break
-del _long_name, _class, _suffix
+# Short names in siren.distributions for the distributions that a script
+# constructs: the long name without "PositionDistribution" or "Distribution".
+# The base classes, such as VertexPositionDistribution, have their long names
+# only. tests/python/test_package_import.py checks that this list is complete.
+distributions.ColumnDepth = distributions.ColumnDepthPositionDistribution
+distributions.CylinderVolume = distributions.CylinderVolumePositionDistribution
+distributions.DecayRange = distributions.DecayRangePositionDistribution
+distributions.FixedTarget = distributions.FixedTargetPositionDistribution
+distributions.FixedTargetArea = distributions.FixedTargetAreaDistribution
+distributions.PiDARNuE = distributions.PiDARNuEDistribution
+distributions.PointSource = distributions.PointSourcePositionDistribution
+distributions.PrimaryBoundedVertex = distributions.PrimaryBoundedVertexDistribution
+distributions.PrimaryExternal = distributions.PrimaryExternalDistribution
+distributions.PrimaryNeutrinoHelicity = distributions.PrimaryNeutrinoHelicityDistribution
+distributions.PrimaryPhysicalVertex = distributions.PrimaryPhysicalVertexDistribution
+distributions.Range = distributions.RangePositionDistribution
+distributions.SecondaryBoundedVertex = distributions.SecondaryBoundedVertexDistribution
+distributions.SecondaryDecayRange = distributions.SecondaryDecayRangePositionDistribution
+distributions.SecondaryPhysicalVertex = distributions.SecondaryPhysicalVertexDistribution
+distributions.SphereVolume = distributions.SphereVolumePositionDistribution
+distributions.Tabulated2DFlux = distributions.Tabulated2DFluxDistribution
+distributions.TabulatedFlux = distributions.TabulatedFluxDistribution
 
 # The names that a script needs at the top level. The families of classes
 # stay in their modules: siren.distributions, siren.interactions,

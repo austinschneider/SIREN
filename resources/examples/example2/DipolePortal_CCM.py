@@ -61,7 +61,7 @@ def main():
             siren.distributions.PrimaryMass(0),
             energy,
             siren.distributions.Cone(axis, CONE_HALF_ANGLE),
-            siren.distributions.PointSourcePositionDistribution(target - center, MAX_DISTANCE),
+            siren.distributions.PointSource(target - center, MAX_DISTANCE),
         ],
     )
 

@@ -65,10 +65,10 @@ def main():
         cross_sections,
         distributions=[
             siren.distributions.PrimaryMass(0),
-            siren.distributions.PrimaryNeutrinoHelicityDistribution(),
+            siren.distributions.PrimaryNeutrinoHelicity(),
             siren.distributions.PowerLaw(1, *GENERATION_ENERGY),
             siren.distributions.IsotropicDirection(),
-            siren.distributions.CylinderVolumePositionDistribution(volume),
+            siren.distributions.CylinderVolume(volume),
         ],
     )
     # A D meson can lose energy several times before it decays.
@@ -97,7 +97,7 @@ def main():
         injector,
         physical_distributions=[
             siren.distributions.PrimaryMass(0),
-            siren.distributions.PrimaryNeutrinoHelicityDistribution(),
+            siren.distributions.PrimaryNeutrinoHelicity(),
             spectrum,
             siren.distributions.IsotropicDirection(),
         ],

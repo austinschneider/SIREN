@@ -55,7 +55,7 @@ def main():
     decay_range = siren.distributions.DecayRangeFunction(
         DARKNEWS_MODEL["m4"], width, DECAY_LENGTHS, MAX_DISTANCE)
     targets = {target for xs in upscattering[numu] for target in xs.GetPossibleTargets()}
-    position = siren.distributions.RangePositionDistribution(RADIUS, ENDCAP, decay_range, targets)
+    position = siren.distributions.Range(RADIUS, ENDCAP, decay_range, targets)
 
     # 3. The neutrino: the flux spectrum above the mass of N4, along +z.
     direction = siren.distributions.FixedDirection(siren.math.Vector3D(0, 0, 1))

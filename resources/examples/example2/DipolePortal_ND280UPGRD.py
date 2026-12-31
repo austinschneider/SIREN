@@ -53,13 +53,13 @@ def main():
     decay_range = siren.distributions.DecayRangeFunction(
         DARKNEWS_MODEL["m4"], width, DECAY_LENGTHS, MAX_DISTANCE)
     targets = {target for xs in upscattering[numu] for target in xs.GetPossibleTargets()}
-    position = siren.distributions.RangePositionDistribution(RADIUS, ENDCAP, decay_range, targets)
+    position = siren.distributions.Range(RADIUS, ENDCAP, decay_range, targets)
 
     # 3. The neutrino: the flux spectrum above the mass of N4, along +z.
     direction = siren.distributions.FixedDirection(siren.math.Vector3D(0, 0, 1))
     # The T2K loader returns the path of a table of energy and flux.
     flux_file = siren.load_flux("T2K_NEAR", tag="PLUS_numu")
-    generated_spectrum = siren.distributions.TabulatedFluxDistribution(
+    generated_spectrum = siren.distributions.TabulatedFlux(
         DARKNEWS_MODEL["m4"], MAX_ENERGY, flux_file, False)
     primary = siren.Vertex(
         "NuMu",
@@ -86,7 +86,7 @@ def main():
     print("%d events from %d attempts" % (len(trees), ATTEMPTS))
 
     # 6. Weight for the flux of the beam, with its physical normalization.
-    flux = siren.distributions.TabulatedFluxDistribution(flux_file, True)
+    flux = siren.distributions.TabulatedFlux(flux_file, True)
     weighter = siren.Weighter(injector, physical_distributions=[flux, direction])
 
     # 7. Write the events and store the tables.

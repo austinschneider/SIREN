@@ -54,6 +54,28 @@ def test_the_event_files_have_public_names():
     assert utilities.combine_and_export_hepmc3 is _util.combine_and_export_hepmc3
 
 
+def test_each_distribution_to_construct_has_a_short_name():
+    from siren import distributions
+    classes = {name: cls for name, cls in vars(distributions).items()
+               if isinstance(cls, type) and cls.__name__ == name}
+    for name, cls in classes.items():
+        short = next((name[:-len(ending)] for ending in ("PositionDistribution", "Distribution")
+                      if name.endswith(ending)), None)
+        if short is None:
+            continue  # PowerLaw, for example, has one name
+        is_base = any(other is not cls and issubclass(other, cls) for other in classes.values())
+        if is_base:
+            assert not hasattr(distributions, short), (
+                "%s is a base class, so it has its long name only" % name)
+        else:
+            assert getattr(distributions, short, None) is cls, (
+                "add distributions.%s = distributions.%s to python/__init__.py" % (short, name))
+    # A short name is a second name of a class, never a class of its own.
+    for name, cls in vars(distributions).items():
+        if isinstance(cls, type) and cls.__name__ != name:
+            assert cls.__name__ in (name + "PositionDistribution", name + "Distribution")
+
+
 def test_resources_public_helpers():
     from siren import resources
     for name in ("load_flux", "load_detector", "load_processes"):

@@ -111,12 +111,12 @@ With `Fixed()`, note the following:
 - The weight does not contain the probability that the particle reaches the
   vertex and interacts there. The weighted sum is a number of events only if the
   supplied positions already account for that probability.
-- A primary vertex read from an external table (`PrimaryExternalDistribution`)
+- A primary vertex read from an external table (`PrimaryExternal`)
   requires `Fixed()`. The weighter raises a `ConfigurationError` for any other
   mode.
 - The generation side still contains the density of the vertex distribution
   that drew the position. For a table of points this density is one. For a
-  geometric sampler such as `SphereVolumePositionDistribution` it is a density
+  geometric sampler such as `SphereVolume` it is a density
   per unit volume, and no physical position factor balances it. In that case
   list the same distribution object in the physical process, as described
   [below](#the-same-distribution-in-both-processes).

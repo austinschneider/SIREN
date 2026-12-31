@@ -46,7 +46,7 @@ def main():
             siren.load_flux("HE_SN", tag="numu", min_energy=ENERGY_RANGE[0],
                             max_energy=ENERGY_RANGE[1]),
             siren.distributions.FixedDirection(direction),
-            siren.distributions.CylinderVolumePositionDistribution(calorimeter),
+            siren.distributions.CylinderVolume(calorimeter),
         ],
     )
 

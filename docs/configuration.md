@@ -323,12 +323,13 @@ You may leave out `PrimaryMass`. SIREN then uses the mass that it knows for
 the particle type. For a particle that you added with
 `siren.particles.define`, it also warns that it uses the mass given there.
 
-Most distributions have a long name and a short name. The short name omits
-the ending `PositionDistribution` or `Distribution`. For example,
+A distribution whose long name ends in `PositionDistribution` or
+`Distribution` also has a short name without that ending. For example,
 `siren.distributions.ColumnDepth` and
 `siren.distributions.ColumnDepthPositionDistribution` are the same class.
-This page uses the short names. `VertexPositionDistribution` has only its
-long name, because `Vertex` already means `siren.Vertex`.
+The guides use the short names, and SIREN prints the long ones. The base
+classes, from which a distribution written in Python derives, have only
+their long names, for example `VertexPositionDistribution`.
 
 If you misspell an argument of `siren.Vertex`, it raises a `TypeError` that
 names the argument.
@@ -645,7 +646,7 @@ decay = siren.interactions.HNLDipoleDecay(
 distributions = [
     siren.distributions.PrimaryMass(1.0),
     siren.distributions.Monoenergetic(2.0),
-    siren.distributions.PrimaryNeutrinoHelicityDistribution(),
+    siren.distributions.PrimaryNeutrinoHelicity(),
     siren.distributions.FixedDirection(siren.math.Vector3D(0, 0, 1)),
     siren.distributions.SphereVolume(siren.geometry.Sphere(1.0, 0.0)),
 ]

@@ -37,7 +37,7 @@ def main():
     axis.normalize()
     target_volume = siren.geometry.Cylinder(
         siren.geometry.Placement(target - center), TARGET_RADIUS, 0.0, TARGET_LENGTH[TARGET])
-    energy = siren.distributions.PiDARNuEDistribution()
+    energy = siren.distributions.PiDARNuE()
     primary = siren.Vertex(
         "NuE",
         processes[nue],
@@ -45,7 +45,7 @@ def main():
             siren.distributions.PrimaryMass(0),
             energy,
             siren.distributions.Cone(axis, CONE_HALF_ANGLE),
-            siren.distributions.FixedTargetPositionDistribution(
+            siren.distributions.FixedTarget(
                 target_volume, siren.utilities.get_fiducial_volume("CCM"), MAX_DISTANCE),
         ],
     )
