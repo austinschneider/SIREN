@@ -310,6 +310,15 @@ def test_report_is_rendered_after_failures():
     assert report.dominant().reason_name == "NoTargetsOnPath"
 
 
+def test_each_failure_reason_has_a_hint_in_the_report():
+    """The hints are keyed by the names of the C++ enum; a new reason needs one."""
+    from siren.report import FailureCount, _REASON_HINTS
+    reasons = utilities.FailureReason.__members__
+    assert set(_REASON_HINTS) == set(reasons)
+    for name, reason in reasons.items():
+        assert FailureCount(0, 14, reason, 1, "").hint == _REASON_HINTS[name]
+
+
 def test_a_loaded_injector_counts_the_failures_whose_cause_it_does_not_keep():
     inj = _forced_failure_injector(events=3, max_attempts=10)
     list(inj.generate(on_shortfall="ignore"))
