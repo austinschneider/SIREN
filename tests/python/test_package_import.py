@@ -47,8 +47,10 @@ def test_utilities_public_helpers(name):
 def test_the_event_files_have_public_names():
     import siren
     from siren import _util, utilities
-    assert siren.save_events is utilities.save_events is _util.SaveEvents
-    assert siren.load_events is utilities.load_events is _util.LoadEvents
+    assert siren.save_events is _util.SaveEvents
+    assert siren.load_events is _util.LoadEvents
+    # One public name each: siren.utilities does not repeat them.
+    assert not hasattr(utilities, "save_events") and not hasattr(utilities, "load_events")
     assert utilities.load_events_from_hepmc3 is _util.LoadEventsFromHepMC3
     assert utilities.convert_siren_events_to_hepmc3 is _util.convert_siren_events_to_hepmc3
     assert utilities.combine_and_export_hepmc3 is _util.combine_and_export_hepmc3
