@@ -3,6 +3,7 @@
 #include <limits>
 #include <memory>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -274,6 +275,34 @@ TEST(WeighterGuards, InvalidGenerationProbabilityThrowsEvenWithZeroPhysicalProba
 TEST(WeighterGuards, FinitePositiveProbabilitiesGiveExpectedWeight) {
     auto fixture = BuildWeighterGuardFixture(100, 2.0, 0.25);
     EXPECT_DOUBLE_EQ(fixture.weighter->EventWeight(fixture.tree), 2.0 / 25.0);
+}
+
+// The Weighter has no event factor. A caller that applies one records it.
+TEST(WeighterGuards, BreakdownRecordsAnEventFactor) {
+    auto fixture = BuildWeighterGuardFixture(100, 2.0, 0.25);
+    auto breakdown = fixture.weighter->EventWeightWithBreakdown(fixture.tree);
+    EXPECT_DOUBLE_EQ(breakdown.total, 0.08);
+    EXPECT_EQ(breakdown.base_total, breakdown.total);
+    EXPECT_FALSE(breakdown.event_factor);
+    std::string const plain = breakdown.Print();
+    EXPECT_EQ(plain.rfind("Event weight = 0.08\nUnit of the weight:", 0), 0u);
+
+    breakdown.SetEventFactor(0.5, 0.04);
+    EXPECT_DOUBLE_EQ(breakdown.total, 0.04);
+    EXPECT_DOUBLE_EQ(breakdown.base_total, 0.08);
+    EXPECT_DOUBLE_EQ(*breakdown.event_factor, 0.5);
+    EXPECT_EQ(breakdown.Print().rfind(
+        "Event weight = 0.04\n  event_factor = 0.5, weight before it = 0.08\nUnit of the weight:", 0), 0u);
+
+    auto rejected = fixture.weighter->EventWeightWithBreakdown(fixture.tree);
+    rejected.RejectEventFactor("event factor must be a finite number");
+    EXPECT_TRUE(std::isnan(rejected.total));
+    EXPECT_DOUBLE_EQ(rejected.base_total, 0.08);
+    EXPECT_FALSE(rejected.event_factor);
+    ASSERT_EQ(rejected.flags.size(), 1u);
+    EXPECT_NE(rejected.Print().find(
+        "\n  weight before event_factor = 0.08\n  note: event factor must be a finite number\n"),
+        std::string::npos);
 }
 
 // The densities are near the largest double, and their ratio is 1.

@@ -4,7 +4,6 @@ from . import interactions as _interactions
 from . import injection as _injection
 from . import particles as _particles
 from . import errors as _errors
-from . import report as _report
 from .Injector import Injector as _PyInjector, _copy_state, _models
 from .errors import ConfigurationError
 from ._validation import (
@@ -412,7 +411,7 @@ class Weighter:
                 raise error from exc
         return np.array(weights, dtype=float)
 
-    def explain(self, interaction_tree: InteractionTree) -> _report.WeightBreakdown:
+    def explain(self, interaction_tree: InteractionTree) -> _injection.EventWeightBreakdown:
         """Return the weight of an event with its factors.
 
         ``print(weighter.explain(tree))`` gives a table: for each injector and
@@ -423,16 +422,15 @@ class Weighter:
         ``total`` is NaN, and the flags of a vertex or of the breakdown name
         the cause. An error that an event factor raises itself is not caught.
         """
-        breakdown = _report.WeightBreakdown(
-            self.engine.EventWeightWithBreakdown(interaction_tree))
+        breakdown = self.engine.EventWeightWithBreakdown(interaction_tree)
         # An event factor is evaluated for a weight of zero, as in weighter(tree).
         if self.__event_factors and not math.isnan(breakdown.base_total):
             try:
-                breakdown.total, breakdown.event_factor = self._times_event_factors(
+                weight, factor = self._times_event_factors(
                     breakdown.base_total, interaction_tree)
+                breakdown.SetEventFactor(factor, weight)
             except _utilities.WeightCalculationError as error:
-                breakdown.total = math.nan
-                breakdown.flags.append(str(error))
+                breakdown.RejectEventFactor(str(error))
         return breakdown
 
     def interaction_probabilities(self, interaction_tree: InteractionTree, i_inj: int = 0) -> List[float]:

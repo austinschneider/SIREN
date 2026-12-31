@@ -527,10 +527,23 @@ PYBIND11_MODULE(injection,m) {
     .def("__str__", &WeightUnit::Text)
     .def("__repr__", [](WeightUnit const & unit) { return "WeightUnit(" + unit.Text() + ")"; });
 
-  class_<EventWeightBreakdown>(m, "EventWeightBreakdown")
+  class_<EventWeightBreakdown>(m, "EventWeightBreakdown",
+      "The weight of one event and its factors. print() gives them as a table.\n\n"
+      "total is the weight, or NaN where the weighter would raise. vertices holds\n"
+      "the factors of each vertex for each injector. With an event factor,\n"
+      "base_total is the weight before it and event_factor the product of the\n"
+      "factors; without one, event_factor is None. flags says why total is NaN\n"
+      "although base_total is not. unit is the unit of base_total.")
     .def_readonly("total", &EventWeightBreakdown::total)
+    .def_readonly("base_total", &EventWeightBreakdown::base_total)
+    .def_readonly("event_factor", &EventWeightBreakdown::event_factor)
+    .def_readonly("flags", &EventWeightBreakdown::flags)
     .def_readonly("unit", &EventWeightBreakdown::unit)
     .def_readonly("vertices", &EventWeightBreakdown::vertices)
+    .def("SetEventFactor", &EventWeightBreakdown::SetEventFactor, arg("factor"), arg("weight"),
+        "Record the product of the event factors and the weight with them.")
+    .def("RejectEventFactor", &EventWeightBreakdown::RejectEventFactor, arg("reason"),
+        "Record that an event factor is not usable. The total becomes NaN.")
     .def("__str__", &EventWeightBreakdown::Print);
 
   class_<PrimaryProcessWeighter, std::shared_ptr<PrimaryProcessWeighter>>(m, "PrimaryProcessWeighter")

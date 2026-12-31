@@ -441,7 +441,7 @@ EventWeightBreakdown Weighter::PoolEventWeight(
         reject("unusable event weight " + std::to_string(weight)
                + " from inverse weight " + std::to_string(inv_weight));
     }
-    breakdown.total = first_problem.empty()
+    breakdown.total = breakdown.base_total = first_problem.empty()
         ? weight : std::numeric_limits<double>::quiet_NaN();
     if(first_problem.empty()) {
         for(auto const & injector : injectors)
@@ -526,9 +526,25 @@ std::string WeightUnit::Text() const {
     return text;
 }
 
+void EventWeightBreakdown::SetEventFactor(double factor, double weight) {
+    event_factor = factor;
+    total = weight;
+}
+
+void EventWeightBreakdown::RejectEventFactor(std::string const & reason) {
+    total = std::numeric_limits<double>::quiet_NaN();
+    flags.push_back(reason);
+}
+
 std::string EventWeightBreakdown::Print() const {
     std::ostringstream out;
     out << "Event weight = " << total << "\n";
+    if(event_factor)
+        out << "  event_factor = " << *event_factor << ", weight before it = " << base_total << "\n";
+    else if(!flags.empty())
+        out << "  weight before event_factor = " << base_total << "\n";
+    for(std::string const & flag : flags)
+        out << "  note: " << flag << "\n";
     out << "Unit of the weight: " << unit.unit << "\n";
     out << "Units of the models: " << WeightUnit::model_units << "\n";
     for(std::size_t i = 0; i < unit.unstated.size(); ++i)

@@ -100,7 +100,7 @@ def test_explain_flags_an_event_factor_that_is_not_usable(cascade):
     assert str(breakdown).splitlines()[:3] == [
         "Event weight = nan",
         "  weight before event_factor = %g" % breakdown.base_total,
-        "  flag: " + breakdown.flags[0]]
+        "  note: " + breakdown.flags[0]]
 
     # An error that the factor raises itself is not caught.
     def broken(tree):

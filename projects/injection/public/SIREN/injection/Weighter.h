@@ -205,6 +205,19 @@ struct EventWeightBreakdown {
     WeightUnit unit;
     std::vector<VertexWeightFactors> vertices;
 
+    // An event factor multiplies the weight of the whole event. The Weighter
+    // has none; a caller that applies one records it here. `base_total` is the
+    // weight before the factor, and `unit` is its unit. `flags` says why the
+    // total is NaN although base_total is not.
+    double base_total = 0.0;
+    std::optional<double> event_factor;
+    std::vector<std::string> flags;
+
+    // Records the product of the event factors and the weight with them.
+    void SetEventFactor(double factor, double weight);
+    // Records that an event factor is not usable. The total becomes NaN.
+    void RejectEventFactor(std::string const & reason);
+
     std::string Print() const;
 };
 
